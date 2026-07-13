@@ -1,0 +1,52 @@
+export type GameSound = 'boost' | 'scrape' | 'finish';
+
+const discoveredAudio = import.meta.glob('/assets/audio/*.mp3', {
+  eager: true,
+  query: '?url',
+  import: 'default',
+}) as Record<string, string>;
+
+const FILE_NAMES: Record<GameSound, string> = {
+  boost: 'boost.mp3',
+  scrape: 'scrape.mp3',
+  finish: 'finish.mp3',
+};
+
+/** Optional session audio: absent or unplayable files always degrade to a silent no-op. */
+export class AudioHooks {
+  private readonly sounds = new Map<GameSound, HTMLAudioElement>();
+  private muted = false;
+
+  preload(): void {
+    for (const sound of Object.keys(FILE_NAMES) as GameSound[]) {
+      const suffix = `/assets/audio/${FILE_NAMES[sound]}`;
+      const url = Object.entries(discoveredAudio).find(([path]) => path.endsWith(suffix))?.[1];
+      if (!url) continue;
+
+      const audio = new Audio(url);
+      audio.preload = 'auto';
+      audio.volume = sound === 'finish' ? 0.32 : 0.26;
+      audio.muted = this.muted;
+      audio.addEventListener('error', () => this.sounds.delete(sound), { once: true });
+      this.sounds.set(sound, audio);
+      audio.load();
+    }
+  }
+
+  play(sound: GameSound): void {
+    const audio = this.sounds.get(sound);
+    if (!audio || this.muted) return;
+    audio.currentTime = 0;
+    void audio.play().catch(() => undefined);
+  }
+
+  toggleMuted(): boolean {
+    this.muted = !this.muted;
+    for (const audio of this.sounds.values()) audio.muted = this.muted;
+    return this.muted;
+  }
+
+  isMuted(): boolean {
+    return this.muted;
+  }
+}

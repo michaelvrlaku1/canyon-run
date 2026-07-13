@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { GAME, PHYSICS } from '../../shared/constants';
+import { AudioHooks } from '../game/audioHooks';
 import { LOCAL_TEST_SECTOR } from '../game/localTestSector';
 import { RunTelemetryRecorder } from '../game/runTelemetry';
 import {
@@ -37,6 +38,7 @@ export class Game extends Phaser.Scene {
   private diamondForks: DiamondFork[] = [];
   private routeChoices: BranchChoice[] = [];
   private floatingElements: FloatingElement[] = [];
+  private audioHooks = new AudioHooks();
   private runTelemetry = new RunTelemetryRecorder();
   private gatesHit = 0;
   private checkpointsRecorded = 0;
@@ -48,6 +50,7 @@ export class Game extends Phaser.Scene {
   private stamp!: Phaser.GameObjects.Text;
   private resultTime!: Phaser.GameObjects.Text;
   private retryButton!: Phaser.GameObjects.Text;
+  private muteButton!: Phaser.GameObjects.Text;
   private progressBar!: Phaser.GameObjects.Rectangle;
 
   private keys!: {
@@ -70,6 +73,10 @@ export class Game extends Phaser.Scene {
 
   constructor() {
     super('Game');
+  }
+
+  preload(): void {
+    this.audioHooks.preload();
   }
 
   create(): void {
@@ -240,6 +247,13 @@ export class Game extends Phaser.Scene {
     this.speedReadout = fixedText(133, 29, '070', 15, '#00D4FF');
     this.hullReadout = fixedText(245, 29, '◆ ◆ ◆', 15, '#00D4FF');
     this.statusReadout = fixedText(14, 78, 'HOLD LEFT / RIGHT TO BANK', 9, '#7E93B8');
+    this.muteButton = fixedText(355, 5, this.audioHooks.isMuted() ? '♪×' : '♪', 17, '#FFB300')
+      .setOrigin(0.5, 0)
+      .setPadding(10, 7)
+      .setInteractive({ useHandCursor: true });
+    this.muteButton.on('pointerdown', () => {
+      this.muteButton.setText(this.audioHooks.toggleMuted() ? '♪×' : '♪');
+    });
 
     this.add.rectangle(371, 334, 3, 470, 0x7e93b8, 0.18).setScrollFactor(0).setDepth(18);
     this.progressBar = this.add
@@ -330,6 +344,7 @@ export class Game extends Phaser.Scene {
     this.vx -= side * 28;
     this.hull -= 1;
     this.scrapeIFrames = PHYSICS.SCRAPE_IFRAMES;
+    this.audioHooks.play('scrape');
     this.spawnSparks(side);
     this.cameras.main.shake(110, 0.006);
     this.hullReadout.setColor('#FFFFFF');
@@ -468,6 +483,7 @@ export class Game extends Phaser.Scene {
     this.vx += side * 28;
     this.hull -= 1;
     this.scrapeIFrames = PHYSICS.SCRAPE_IFRAMES;
+    this.audioHooks.play('scrape');
     this.spawnSparks(-side);
     this.cameras.main.shake(110, 0.006);
     this.hullReadout.setColor('#FFFFFF');
@@ -498,6 +514,7 @@ export class Game extends Phaser.Scene {
       this.gatesHit += 1;
       gate.visual.setAlpha(0.2).setScale(1);
       this.boostTimer = BOOST_T;
+      this.audioHooks.play('boost');
 
       const speed = Math.hypot(this.vx, this.vy);
       const boostedSpeed = Math.min(MAXS + BOOST_V, speed + BOOST_V);
@@ -580,6 +597,7 @@ export class Game extends Phaser.Scene {
     this.state = 'finished';
     this.vx = 0;
     this.vy = 0;
+    this.audioHooks.play('finish');
     const submission = this.runTelemetry.assemble(LOCAL_TEST_SECTOR, {
       rawTime: this.elapsed,
       finishX: this.ship.x,
