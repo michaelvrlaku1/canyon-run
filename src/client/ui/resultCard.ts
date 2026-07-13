@@ -44,7 +44,9 @@ const LANDING_TOKEN: Record<Landing, string> = {
   skip: '– fly-by',
 };
 
-function medalLine(medal: ResultCardMedal): string {
+/** The medal / near-miss line (SPEC §5) — shared by the Result Card and the
+ *  Debrief screen so both read verbatim. */
+export function formatMedalLine(medal: ResultCardMedal): string {
   switch (medal.tier) {
     case 'gold':
       return medal.sectorRecord
@@ -72,7 +74,7 @@ export function buildResultCard(data: ResultCardData): string {
   const lines: string[] = [
     `CANYON RUN — SECTOR ${data.sectorCode}: ${data.sectorName}`,
     `🚀 ${data.label} ${secs(data.timeSeconds)}s · route ${data.route} · ${LANDING_TOKEN[data.landing]}`,
-    medalLine(data.medal),
+    formatMedalLine(data.medal),
   ];
 
   if (data.rivalsDown >= 1) {
