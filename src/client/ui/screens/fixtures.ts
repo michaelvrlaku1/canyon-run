@@ -12,6 +12,7 @@ import type {
   SubmitRunResponse,
 } from '../../../shared/api';
 import type { ResultCardMedal } from '../resultCard';
+import type { TomorrowConfig, YesterdayConfig } from './betweenDays';
 import type { DebriefConfig, HowToConfig, SectorBoardConfig } from './viewModels';
 
 function routeDef(pathLength: number, parTime: number, gates: number): RouteDefinition {
@@ -117,6 +118,27 @@ export const MOCK_SUBMIT: SubmitRunResponse = {
 // Debrief medal view-model (SPEC §5 near-miss copy): silver, 2.20s from gold.
 export const MOCK_MEDAL: ResultCardMedal = { tier: 'silver', gapSeconds: 2.2 };
 
+// Tomorrow tease + vote widget. voteState is the real typed source; the
+// sectorCode/confirmedElement are mock (no server field yet). Unlocked here
+// (no votedFor) so the widget renders selectable options.
+export const MOCK_TOMORROW: TomorrowConfig = {
+  sectorCode: '4K',
+  confirmedElement: 'DRIFT_ICE',
+  voteState: MOCK_DAILY.voteState,
+  onVote: (): void => {},
+};
+
+// ⚠ MOCK — no server field exposes yesterday's podium (see YesterdayPanel.ts).
+export const MOCK_YESTERDAY: YesterdayConfig = {
+  sectorCode: '2R',
+  sectorName: 'BROKEN TOOTH PASS',
+  podium: [
+    { rank: 1, callsign: '◇ WRAITH', time: 27.88, route: 'R-L', landing: 'stick', isSquadron: true },
+    { rank: 2, callsign: 'NIGHTJAR', time: 29.02, route: 'L-R', landing: 'stick', isSquadron: false },
+    { rank: 3, callsign: 'ALFA', time: 30.55, route: 'L-R', landing: 'skip', isSquadron: false },
+  ],
+};
+
 const noop = (): void => {};
 
 export const sectorBoardFixture = (overrides: Partial<SectorBoardConfig> = {}): SectorBoardConfig => ({
@@ -125,6 +147,18 @@ export const sectorBoardFixture = (overrides: Partial<SectorBoardConfig> = {}): 
   nemesis: MOCK_NEMESIS,
   onIgnition: noop,
   onShare: noop,
+  tomorrow: MOCK_TOMORROW,
+  yesterday: MOCK_YESTERDAY,
+  ...overrides,
+});
+
+export const tomorrowFixture = (overrides: Partial<TomorrowConfig> = {}): TomorrowConfig => ({
+  ...MOCK_TOMORROW,
+  ...overrides,
+});
+
+export const yesterdayFixture = (overrides: Partial<YesterdayConfig> = {}): YesterdayConfig => ({
+  ...MOCK_YESTERDAY,
   ...overrides,
 });
 

@@ -1,0 +1,103 @@
+// src/client/ui/screens/betweenDays.ts — Pure, phaser-free logic for the
+// between-days retention layer: the Tomorrow Tease + Vote widget (SPEC §6.4,
+// SAUCE §6) and the Yesterday podium. Testable in node.
+//
+// NOTE: the Tomorrow *Vote widget* binds to the real, typed voteState/votedFor
+// from DailyResponse. The tease's tomorrow sectorCode + confirmedElement and
+// the entire Yesterday podium have NO server source yet (see YESTERDAY_DELTA in
+// YesterdayPanel.ts) — those fields are mock-fed here.
+
+// ─── Element display (SPEC §4 library, SAUCE §6 icons) ───────────────────────
+
+export type ElementDisplay = { icon: string; label: string };
+
+const ELEMENT_ICONS: Record<string, string> = {
+  GRAVITY_WELL: '🌀',
+  CROSSWIND: '🌬',
+  DRIFT_ICE: '❄',
+  DEBRIS_DRIFT: '☄',
+  BLACKOUT: '⚫',
+  SQUEEZE_STORM: '🌪',
+};
+
+export function elementDisplay(id: string): ElementDisplay {
+  return { icon: ELEMENT_ICONS[id] ?? '◆', label: id.replace(/_/g, ' ') };
+}
+
+// ─── Configs (phaser-free) ───────────────────────────────────────────────────
+
+export type TomorrowConfig = {
+  /** Real seeded code for tomorrow (mock until the server surfaces it). */
+  sectorCode: string;
+  /** Element already confirmed for tomorrow (mock until surfaced). */
+  confirmedElement: string;
+  /** Today's vote — this is the live, typed source (DailyResponse.voteState). */
+  voteState: Record<string, string>;
+  /** userDayState.votedFor — locks the widget when present. */
+  votedFor?: string;
+  onVote: (option: string) => void;
+};
+
+export type YesterdayPodiumRow = {
+  rank: number;
+  callsign: string;
+  time: number;
+  route: string;
+  landing: string;
+  isSquadron: boolean;
+};
+
+export type YesterdayConfig = {
+  sectorCode: string;
+  sectorName: string;
+  /** MOCK — no server field exposes this yet. */
+  podium: YesterdayPodiumRow[];
+};
+
+// ─── Tomorrow Tease (SAUCE §6) ───────────────────────────────────────────────
+
+/** `TOMORROW — SECTOR 4K: ██████████ · CONFIRMED: DRIFT ICE · VOTE DECIDING: ❄ vs ⚫` */
+export function tomorrowTease(config: Pick<TomorrowConfig, 'sectorCode' | 'confirmedElement' | 'voteState'>): string {
+  const a = elementDisplay(config.voteState.optionA ?? '');
+  const b = elementDisplay(config.voteState.optionB ?? '');
+  const confirmed = elementDisplay(config.confirmedElement).label;
+  return `TOMORROW — SECTOR ${config.sectorCode}: ██████████ · CONFIRMED: ${confirmed} · VOTE DECIDING: ${a.icon} vs ${b.icon}`;
+}
+
+// ─── Tomorrow Vote widget model (SPEC §6.4) ──────────────────────────────────
+
+export type VoteOption = {
+  id: string;
+  icon: string;
+  label: string;
+  count: number;
+  percent: number;
+  selected: boolean;
+};
+
+export type VoteWidget = {
+  options: VoteOption[];
+  /** True once the player has voted — the widget shows the tally, read-only. */
+  locked: boolean;
+  totalVotes: number;
+};
+
+export function voteWidgetModel(voteState: Record<string, string>, votedFor?: string): VoteWidget {
+  const count = (raw: string | undefined): number => {
+    const n = Number(raw);
+    return Number.isFinite(n) ? n : 0;
+  };
+  const countA = count(voteState.countA);
+  const countB = count(voteState.countB);
+  const total = countA + countB;
+  const percent = (n: number): number => (total > 0 ? Math.round((n / total) * 100) : 0);
+  const option = (id: string, votes: number): VoteOption => {
+    const display = elementDisplay(id);
+    return { id, icon: display.icon, label: display.label, count: votes, percent: percent(votes), selected: votedFor === id };
+  };
+  return {
+    options: [option(voteState.optionA ?? '', countA), option(voteState.optionB ?? '', countB)],
+    locked: Boolean(votedFor),
+    totalVotes: total,
+  };
+}

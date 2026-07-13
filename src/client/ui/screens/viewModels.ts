@@ -9,16 +9,20 @@ import type {
   SubmitRunResponse,
 } from '../../../shared/api';
 import type { ResultCardMedal } from '../resultCard';
+import type { TomorrowConfig, YesterdayConfig } from './betweenDays';
 
 // ─── Screen configs (phaser-free so fixtures + tests can build them) ─────────
 
-/** Sector Board (SPEC §9 S2). Buttons take injected callbacks — no live wiring. */
+/** Sector Board (SPEC §9 S2). Buttons take injected callbacks — no live wiring.
+ *  The between-days panels are optional and render in the §9 layout when set. */
 export type SectorBoardConfig = {
   daily: DailyResponse;
   board: LeaderboardResponse;
   nemesis: Nemesis | null;
   onIgnition: () => void;
   onShare?: () => void;
+  tomorrow?: TomorrowConfig;
+  yesterday?: YesterdayConfig;
 };
 
 /** Debrief (SPEC §9 S5). RETRY is primary; SHARE + SPEC's EXPORT GHOST / ROUTE

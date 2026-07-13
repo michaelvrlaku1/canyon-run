@@ -4,6 +4,8 @@
 // button. Rendered from mock fixtures; every button takes an injected callback.
 import Phaser from 'phaser';
 import { COLOR, FONT, VIEW } from './theme';
+import { renderTomorrowPanel } from './TomorrowPanel';
+import { renderYesterdayPanel } from './YesterdayPanel';
 import {
   formatCountdown,
   landingIcon,
@@ -14,7 +16,7 @@ import {
   type SectorBoardConfig,
 } from './viewModels';
 
-const MAX_ROWS = 8;
+const MAX_ROWS = 5;
 
 export class SectorBoard extends Phaser.Scene {
   private config!: SectorBoardConfig;
@@ -71,10 +73,18 @@ export class SectorBoard extends Phaser.Scene {
       this.text(344, y, landingIcon(row.landing), 12, color);
     });
 
-    // Retirement framing (SAUCE §6, copy only).
-    this.text(190, 540, `THE ${daily.sectorDef.name} RETIRES AT 00:00 UTC — FIRST RUNS ARE FOREVER.`, 8, COLOR.muted)
-      .setOrigin(0.5)
-      .setWordWrapWidth(352);
+    // Between-days layer (SPEC §6/§9): yesterday podium above, tomorrow tease +
+    // vote below. Rendered only when provided.
+    if (this.config.yesterday) renderYesterdayPanel(this, this.config.yesterday, 296);
+    if (this.config.tomorrow) renderTomorrowPanel(this, this.config.tomorrow, 392);
+
+    // Retirement framing (SAUCE §6, copy only) — the Yesterday panel already
+    // carries "RETIRED", so only show this when that panel is absent.
+    if (!this.config.yesterday) {
+      this.text(190, 520, `THE ${daily.sectorDef.name} RETIRES AT 00:00 UTC — FIRST RUNS ARE FOREVER.`, 8, COLOR.muted)
+        .setOrigin(0.5)
+        .setWordWrapWidth(352);
+    }
 
     // IGNITION (primary, thumb-zone) + optional SHARE.
     this.button(VIEW.W - 15, VIEW.H - 16, 'IGNITION', COLOR.navy, COLOR.cyan, this.config.onIgnition).setOrigin(1, 1);
