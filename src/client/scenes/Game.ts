@@ -64,7 +64,7 @@ export class Game extends Phaser.Scene {
   private vx = 0;
   private vy = -70;
   private facing = -Math.PI / 2;
-  private hull = HULL;
+  private hull: number = HULL;
   private elapsed = 0;
   private scrapeIFrames = 0;
   private boostTimer = 0;
@@ -366,6 +366,7 @@ export class Game extends Phaser.Scene {
     if (forkIndex < 0) return;
 
     const fork = this.diamondForks[forkIndex];
+    if (!fork) return;
     const choice: BranchChoice = this.ship.x < this.centerAt(fork.template.commit) ? 'L' : 'R';
     const other: BranchChoice = choice === 'L' ? 'R' : 'L';
     fork.choice = choice;
@@ -579,10 +580,9 @@ export class Game extends Phaser.Scene {
   }
 
   private updateCheckpointSplits(progress: number): void {
-    while (
-      this.checkpointsRecorded < this.diamondForks.length &&
-      progress >= this.diamondForks[this.checkpointsRecorded].template.end
-    ) {
+    while (this.checkpointsRecorded < this.diamondForks.length) {
+      const fork = this.diamondForks[this.checkpointsRecorded];
+      if (!fork || progress < fork.template.end) break;
       this.runTelemetry.recordCheckpoint(this.checkpointsRecorded, this.elapsed);
       this.checkpointsRecorded += 1;
     }

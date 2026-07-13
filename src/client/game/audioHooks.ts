@@ -1,3 +1,5 @@
+/// <reference types="vite/client" />
+
 export type EffectSound = 'boost' | 'scrape' | 'finish';
 type GameSound = EffectSound | 'music';
 

@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import type { Route, RouteDefinition, SectorDef } from '../../server/game/types';
+import type { Route, RouteDefinition, SectorDef } from '../../shared/api';
 
 export type BranchChoice = 'L' | 'R';
 
@@ -201,7 +201,9 @@ export class TrackBuilder {
     const forkIndex = element.placement.params.forkIndex;
     const branch = element.placement.params.branch;
     if (forkIndex === undefined || !branch) return true;
-    const choice = forks[forkIndex].choice;
+    const fork = forks[forkIndex];
+    if (!fork) return false;
+    const choice = fork.choice;
     return choice === null || choice === branch;
   }
 
@@ -432,9 +434,10 @@ export class TrackBuilder {
   private floatingElementPosition(placement: FloatingElementPlacement): { x: number; y: number } {
     const forkIndex = placement.params.forkIndex;
     const branch = placement.params.branch;
+    const fork = forkIndex === undefined ? undefined : this.layout.forks[forkIndex];
     const geometry =
-      forkIndex !== undefined && branch
-        ? this.diamondGeometryAt(this.layout.forks[forkIndex], branch, placement.progress)
+      fork && branch
+        ? this.diamondGeometryAt(fork, branch, placement.progress)
         : { center: this.centerAt(placement.progress), halfWidth: this.halfWidthAt(placement.progress) };
 
     return {
@@ -465,15 +468,17 @@ export function routeDefinitionsForTrack(track: TrackLayout): Record<Route, Rout
       if (forkIndex >= 0) {
         const fork = track.forks[forkIndex];
         const branch = choices[forkIndex];
-        const t = Math.max(0, Math.min((progress - fork.start) / (fork.end - fork.start), 1));
-        const envelope = Math.sin(Math.PI * t);
-        const isSafe = branch === fork.safeBranch;
-        const side = branch === 'L' ? -1 : 1;
-        const offset = isSafe
-          ? envelope *
-            (fork.safeOffset + fork.safeWiggle * Math.sin(fork.safeWiggleCycles * Math.PI * 2 * t))
-          : envelope * fork.riskOffset;
-        x += side * offset;
+        if (fork && branch) {
+          const t = Math.max(0, Math.min((progress - fork.start) / (fork.end - fork.start), 1));
+          const envelope = Math.sin(Math.PI * t);
+          const isSafe = branch === fork.safeBranch;
+          const side = branch === 'L' ? -1 : 1;
+          const offset = isSafe
+            ? envelope *
+              (fork.safeOffset + fork.safeWiggle * Math.sin(fork.safeWiggleCycles * Math.PI * 2 * t))
+            : envelope * fork.riskOffset;
+          x += side * offset;
+        }
       }
       centerline.push([x, progress]);
     }
@@ -484,7 +489,10 @@ export function routeDefinitionsForTrack(track: TrackLayout): Record<Route, Rout
       gatePositions: track.boostGates.map((gate) => [builderlessCenterAt(gate.progress) + gate.offset, gate.progress]),
       halfWidth: 90,
       danger: choices.reduce(
-        (sum, choice, index) => sum + (choice === track.forks[index].safeBranch ? 0 : 1),
+        (sum, choice, index) => {
+          const fork = track.forks[index];
+          return sum + (fork && choice === fork.safeBranch ? 0 : 1);
+        },
         1,
       ),
       centerline,

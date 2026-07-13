@@ -4,7 +4,7 @@ import type {
   RunSubmission,
   SectorDef,
   TelemetryPoint,
-} from '../../server/game/types';
+} from '../../shared/api';
 import type { BranchChoice } from './trackBuilder';
 
 export type ClientLandingToken = 'flyby';
