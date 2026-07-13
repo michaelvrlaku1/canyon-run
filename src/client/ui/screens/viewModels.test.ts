@@ -1,0 +1,79 @@
+/// <reference types="node" />
+/* eslint-disable @typescript-eslint/no-floating-promises */
+// Client tsconfig is browser-only (`types: []`); Node test modules are pulled in
+// explicitly, and node:test's `test()` returns a promise the runner drives.
+import assert from 'node:assert/strict';
+import { describe, test } from 'node:test';
+import type { Nemesis } from '../../../shared/api';
+import {
+  formatCountdown,
+  landingIcon,
+  markCallsign,
+  msUntilNextUtcSector,
+  nemesisChip,
+  nemesisLine,
+  runLabel,
+  sectorHeader,
+} from './viewModels';
+
+describe('countdown', () => {
+  test('formatCountdown pads to HH:MM:SS', () => {
+    assert.equal(formatCountdown(27_733_000), '07:42:13');
+    assert.equal(formatCountdown(0), '00:00:00');
+    assert.equal(formatCountdown(-5000), '00:00:00');
+    assert.equal(formatCountdown(3_661_000), '01:01:01');
+  });
+
+  test('msUntilNextUtcSector measures to the next 00:00 UTC', () => {
+    assert.equal(msUntilNextUtcSector('2026-07-13T16:17:47.000Z'), 27_733_000);
+    assert.equal(msUntilNextUtcSector('2026-07-13T00:00:00.000Z'), 86_400_000);
+    assert.equal(formatCountdown(msUntilNextUtcSector('2026-07-13T16:17:47.000Z')), '07:42:13');
+  });
+});
+
+describe('nemesis', () => {
+  const squadron: Nemesis = { id: 'sqdn:HALCYON', callsign: '◇ HALCYON-R', isSquadron: true, time: 31.32, gap: 0.22 };
+  const human: Nemesis = { id: 't2_dust', callsign: 'DUSTRUNNER', isSquadron: false, time: 30.44, gap: 0.66 };
+
+  test('nemesisLine matches the SPEC §3.1 example verbatim', () => {
+    assert.equal(nemesisLine(squadron), '▲ 0.22s BEHIND: HALCYON-R ◇');
+  });
+
+  test('nemesisLine for a human carries no ◇', () => {
+    assert.equal(nemesisLine(human), '▲ 0.66s BEHIND: DUSTRUNNER');
+  });
+
+  test('nemesisLine is null when the player leads', () => {
+    assert.equal(nemesisLine(null), null);
+  });
+
+  test('nemesisChip carries the live gap', () => {
+    assert.equal(nemesisChip(squadron), 'NEMESIS HALCYON-R ◇ · ▲0.22s');
+    assert.equal(nemesisChip(null), null);
+  });
+
+  test('markCallsign strips the ◇ prefix and re-marks squadron rows', () => {
+    assert.equal(markCallsign('◇ WRAITH', true), 'WRAITH ◇');
+    assert.equal(markCallsign('ALFA', false), 'ALFA');
+    assert.equal(markCallsign('ALFA', undefined), 'ALFA');
+  });
+});
+
+describe('misc view models', () => {
+  test('runLabel picks FIRST RUN vs BEST', () => {
+    assert.equal(runLabel({ isFirstRun: true }), 'FIRST RUN');
+    assert.equal(runLabel({ isFirstRun: false }), 'BEST');
+  });
+
+  test('landingIcon maps Landing tokens', () => {
+    assert.equal(landingIcon('stick'), '◆');
+    assert.equal(landingIcon('crash'), '✕');
+    assert.equal(landingIcon('skip'), '–');
+    assert.equal(landingIcon(undefined), '');
+    assert.equal(landingIcon('bogus'), '');
+  });
+
+  test('sectorHeader composes the plate text', () => {
+    assert.equal(sectorHeader('7G', 'THE WIDOWMAKER'), 'SECTOR 7G: THE WIDOWMAKER');
+  });
+});
