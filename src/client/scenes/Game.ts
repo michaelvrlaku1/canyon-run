@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import type { RunSubmission, SectorDef, SubmitRunResponse } from '../../shared/api';
 import { GAME, PHYSICS } from '../../shared/constants';
 import { AudioHooks } from '../game/audioHooks';
-import { LOCAL_TEST_SECTOR } from '../game/localTestSector';
+import { authoredDailySector } from '../game/localTestSector';
 import { RunTelemetryRecorder } from '../game/runTelemetry';
 import { getDaily, submitRun } from '../net/api';
 import {
@@ -21,7 +21,6 @@ const CYAN = 0x00d4ff;
 const AMBER = 0xffb300;
 const NAVY = 0x0a0e1a;
 const RED = 0xff4757;
-const USE_FIXTURE = false;
 
 type EndState = 'racing' | 'destroyed' | 'finished';
 type Spark = {
@@ -101,11 +100,7 @@ export class Game extends Phaser.Scene {
     this.cameras.main.setBackgroundColor(NAVY);
     this.input.once('pointerdown', () => this.audioHooks.startMusic());
     this.input.keyboard?.once('keydown', () => this.audioHooks.startMusic());
-    if (USE_FIXTURE) {
-      this.initializeGame(LOCAL_TEST_SECTOR);
-    } else {
-      void this.loadDailySector();
-    }
+    void this.loadDailySector();
   }
 
   private async loadDailySector(): Promise<void> {
@@ -122,7 +117,7 @@ export class Game extends Phaser.Scene {
       return;
     }
 
-    this.initializeGame(result.data.sectorDef);
+    this.initializeGame(authoredDailySector(result.data.sectorDef));
   }
 
   private showBootPanel(
@@ -456,8 +451,9 @@ export class Game extends Phaser.Scene {
     this.vx -= side * 28;
     this.hull -= 1;
     this.wallScrapes += 1;
+    const serverHalfWidth = this.currentSector.routes['L-L'].halfWidth;
     this.runTelemetry.markScrape(
-      center - this.trackBuilder.layout.telemetryOriginX + side * (geometry.halfWidth + 1),
+      center - this.trackBuilder.layout.telemetryOriginX + side * (serverHalfWidth + 1),
     );
     this.scrapeIFrames = PHYSICS.SCRAPE_IFRAMES;
     this.audioHooks.play('scrape');
@@ -481,9 +477,10 @@ export class Game extends Phaser.Scene {
     if (!fork) return;
     const choice: BranchChoice = this.ship.x < this.centerAt(fork.template.commit) ? 'L' : 'R';
     const other: BranchChoice = choice === 'L' ? 'R' : 'L';
+    const submittedChoice: BranchChoice = this.currentSector.mirrorMonday ? other : choice;
     fork.choice = choice;
-    this.routeChoices[forkIndex] = choice;
-    this.runTelemetry.recordRoute(forkIndex, choice);
+    this.routeChoices[forkIndex] = submittedChoice;
+    this.runTelemetry.recordRoute(forkIndex, submittedChoice);
     fork.branches[other].setVisible(false);
     fork.seal
       .setPosition(
@@ -735,15 +732,6 @@ export class Game extends Phaser.Scene {
       `${dnf ? 'DNF' : 'TIME'}  //  ${this.elapsed.toFixed(2)}s\nTRANSMITTING RUN DATA`,
     );
     this.retryButton.setVisible(false);
-
-    if (USE_FIXTURE) {
-      this.showEndState(
-        dnf ? 'FIXTURE DNF' : 'FIXTURE RUN',
-        dnf ? RED : AMBER,
-        `${dnf ? 'DNF' : 'TIME'}  //  ${this.elapsed.toFixed(2)}s\nLOCAL FIXTURE — NOT SUBMITTED`,
-      );
-      return;
-    }
 
     await this.submitPendingRun();
   }

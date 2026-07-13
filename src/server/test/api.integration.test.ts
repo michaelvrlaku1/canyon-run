@@ -14,6 +14,15 @@ function setup(now = NOW, redis = new MemoryRedis()) {
   return { app, redis };
 }
 
+function routeXAt(definition: SectorDef['routes']['L-L'], distance: number): number {
+  const index = Math.min(definition.centerline.length - 2, Math.floor(distance / 100));
+  const start = definition.centerline[Math.max(0, index)]!;
+  const end = definition.centerline[Math.max(1, index + 1)]!;
+  const span = end[1] - start[1];
+  const alpha = span <= 0 ? 0 : (distance - start[1]) / span;
+  return start[0] + (end[0] - start[0]) * alpha;
+}
+
 async function json(response: Response) {
   const body = await response.json();
   assert.ok(body && typeof body === 'object');
@@ -28,11 +37,10 @@ function telemetryFor(sector: SectorDef, forged = false): RunSubmission {
   return {
     route,
     landing: 'skip',
-    telemetry: Array.from({ length: samples + 1 }, (_, index) => [
-      index / 10,
-      0,
-      Math.round(definition.pathLength * index / samples),
-    ]),
+    telemetry: Array.from({ length: samples + 1 }, (_, index) => {
+      const distance = Math.round((definition.pathLength * index) / samples);
+      return [index / 10, routeXAt(definition, distance), distance];
+    }),
     rawMetrics: {
       rawTime,
       gatesHit: definition.gates,
@@ -171,13 +179,21 @@ describe('Canyon Run API integration', () => {
     const faster = telemetryFor(sector);
     faster.rawMetrics.rawTime = Math.floor((wraithTime - 0.5) * 10) / 10;
     const samples = Math.round(faster.rawMetrics.rawTime * 10);
-    faster.telemetry = Array.from({ length: samples + 1 }, (_, index) => [index / 10, 0, Math.round(sector.routes['L-L'].pathLength * index / samples)]);
+    faster.telemetry = Array.from({ length: samples + 1 }, (_, index) => {
+      const distance = Math.round((sector.routes['L-L'].pathLength * index) / samples);
+      const x = routeXAt(sector.routes['L-L'], distance);
+      return [index / 10, x, distance];
+    });
     const eighth = await json(await app.request('/submit-run', { method: 'POST', body: JSON.stringify(faster), headers: { 'content-type': 'application/json' } }));
     assert.equal(eighth.rivalry.bonusGranted, 25);
     await redis.hSet(dayKey, { nemesisId: wraithId });
     faster.rawMetrics.rawTime -= 0.1;
     const nextSamples = Math.round(faster.rawMetrics.rawTime * 10);
-    faster.telemetry = Array.from({ length: nextSamples + 1 }, (_, index) => [index / 10, 0, Math.round(sector.routes['L-L'].pathLength * index / nextSamples)]);
+    faster.telemetry = Array.from({ length: nextSamples + 1 }, (_, index) => {
+      const distance = Math.round((sector.routes['L-L'].pathLength * index) / nextSamples);
+      const x = routeXAt(sector.routes['L-L'], distance);
+      return [index / 10, x, distance];
+    });
     const ninth = await json(await app.request('/submit-run', { method: 'POST', body: JSON.stringify(faster), headers: { 'content-type': 'application/json' } }));
     assert.equal(ninth.rivalry.bonusGranted, 0);
     assert.equal(ninth.rivalry.rivalsDownToday, 8);

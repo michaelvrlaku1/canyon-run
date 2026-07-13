@@ -1,16 +1,14 @@
-import {
-  routeDefinitionsForTrack,
-  type ClientSectorDef,
-  type TrackLayout,
-} from './trackBuilder';
+import type { SectorDef } from '../../shared/api';
+import { routeDefinitionsForTrack } from '../../shared/trackRoutes';
+import type { ClientSectorDef, TrackLayout } from './trackBuilder';
 
-const LOCAL_TEST_TRACK = {
+export const LOCAL_TEST_TRACK = {
   worldWidth: 700,
   trackLength: 5200,
   startPadding: 300,
   finishY: 300,
   shipRadius: 10,
-  telemetryOriginX: 0,
+  telemetryOriginX: 350,
   submissionRoute: 'L-L',
   canyon: {
     centerWaves: [
@@ -211,3 +209,44 @@ export const LOCAL_TEST_SECTOR: ClientSectorDef = {
   mirrorMonday: false,
   track: LOCAL_TEST_TRACK,
 };
+
+const oppositeBranch = (branch: 'L' | 'R'): 'L' | 'R' => (branch === 'L' ? 'R' : 'L');
+
+function mirroredTrack(): TrackLayout {
+  return {
+    ...LOCAL_TEST_TRACK,
+    canyon: {
+      ...LOCAL_TEST_TRACK.canyon,
+      centerWaves: LOCAL_TEST_TRACK.canyon.centerWaves.map((wave) => ({
+        ...wave,
+        amplitude: -wave.amplitude,
+      })),
+    },
+    forks: LOCAL_TEST_TRACK.forks.map((fork) => ({
+      ...fork,
+      safeBranch: oppositeBranch(fork.safeBranch),
+    })),
+    boostGates: LOCAL_TEST_TRACK.boostGates.map((gate) => ({ ...gate, offset: -gate.offset })),
+    elements: LOCAL_TEST_TRACK.elements.map((element) => ({
+      ...element,
+      lane: -element.lane,
+      params: {
+        ...element.params,
+        ...('amplitude' in element.params ? { amplitude: -element.params.amplitude } : {}),
+        ...('branch' in element.params && element.params.branch
+          ? { branch: oppositeBranch(element.params.branch) }
+          : {}),
+      },
+    })) as TrackLayout['elements'],
+  };
+}
+
+/** Selects the authored daily layout deterministically. There is one variant today. */
+export function authoredDailySector(sector: SectorDef): ClientSectorDef {
+  const variants: readonly TrackLayout[] = [LOCAL_TEST_TRACK];
+  const selected = variants[Math.abs(sector.seed) % variants.length] ?? LOCAL_TEST_TRACK;
+  return {
+    ...sector,
+    track: sector.mirrorMonday ? mirroredTrack() : selected,
+  };
+}

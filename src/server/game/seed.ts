@@ -1,4 +1,6 @@
 import { pickSectorCode, pickSectorName } from '../../shared/names';
+import { routeDefinitionsForTrack } from '../../shared/trackRoutes';
+import { LOCAL_TEST_TRACK } from '../../client/game/localTestSector';
 import type { Route, SectorDef } from './types';
 
 export const utcDate = (now = new Date()): string => now.toISOString().slice(0, 10);
@@ -35,43 +37,13 @@ const ELEMENTS = [
 ] as const;
 const ROUTES: Route[] = ['L-L', 'L-R', 'R-L', 'R-R'];
 
-function centerline(length: number, rand: () => number): Array<[number, number]> {
-  const points: Array<[number, number]> = [];
-  const phase = rand() * Math.PI * 2;
-  for (let distance = 0; distance <= length; distance += 100) {
-    points.push([Math.round(Math.sin(distance / 430 + phase) * 42), distance]);
-  }
-  return points;
-}
-
 export function buildSector(date: string, votedElement?: string): SectorDef {
   const seed = xmur3(`SC-RUN-${date}`);
   const rand = mulberry32(seed);
   const dayNumber = Math.floor(Date.parse(`${date}T00:00:00Z`) / 86_400_000);
   const weekday = new Date(`${date}T00:00:00Z`).getUTCDay();
   const mirrorMonday = weekday === 1 && Math.floor(dayNumber / 7) % 2 === 0;
-  const routeDefs = {} as SectorDef['routes'];
-
-  for (const route of ROUTES) {
-    const pathLength = Math.round(5800 + rand() * 1400);
-    const hazardTax = 1.5 + rand() * 5;
-    const parTime = Number((pathLength / 215 + hazardTax).toFixed(3));
-    const routeCenterline = centerline(pathLength, rand);
-    const gateCount = 2 + Math.floor(rand() * 4);
-    routeDefs[route] = {
-      pathLength,
-      parTime,
-      gates: gateCount,
-      gatePositions: Array.from({ length: gateCount }, (_, index) => {
-        const distance = Math.round(pathLength * (index + 1) / (gateCount + 1));
-        const center = routeCenterline[Math.min(routeCenterline.length - 1, Math.round(distance / 100))]![0];
-        return [center, distance];
-      }),
-      halfWidth: 59 + Math.round(rand() * 34),
-      danger: 1 + Math.floor(rand() * 3),
-      centerline: routeCenterline,
-    };
-  }
+  const routeDefs = routeDefinitionsForTrack(LOCAL_TEST_TRACK);
 
   const selected = new Set<string>();
   if (votedElement && ELEMENTS.includes(votedElement as (typeof ELEMENTS)[number])) {
