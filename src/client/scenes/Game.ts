@@ -1,14 +1,18 @@
 import Phaser from 'phaser';
-import { PHYSICS } from '../../shared/constants';
+import { GAME, PHYSICS } from '../../shared/constants';
+import { LOCAL_TEST_SECTOR } from '../game/localTestSector';
+import {
+  TrackBuilder,
+  type BoostGate,
+  type BranchChoice,
+  type DiamondFork,
+  type DiamondTemplate,
+  type FloatingElement,
+} from '../game/trackBuilder';
 
 const { ROT, ACC, MAXS, BOOST_V, BOOST_T, GRIP, HULL } = PHYSICS;
 
-const VIEW_W = 380;
-const WORLD_W = 700;
-const TRACK_LENGTH = 5200;
-const START_Y = TRACK_LENGTH + 300;
-const FINISH_Y = 300;
-const SHIP_RADIUS = 10;
+const VIEW_W = GAME.VIEWPORT.WIDTH;
 const CYAN = 0x00d4ff;
 const AMBER = 0xffb300;
 const NAVY = 0x0a0e1a;
@@ -21,109 +25,10 @@ type Spark = {
   vy: number;
   life: number;
 };
-type BoostGate = {
-  visual: Phaser.GameObjects.Graphics;
-  x: number;
-  y: number;
-  consumed: boolean;
-};
-type BranchChoice = 'L' | 'R';
-type DiamondTemplate = {
-  start: number;
-  end: number;
-  commit: number;
-  safeBranch: BranchChoice;
-  safeHalfWidth: number;
-  riskHalfWidth: number;
-  safeOffset: number;
-  riskOffset: number;
-  safeWiggle: number;
-  safeWiggleCycles: number;
-  riskPips: number;
-};
-type DiamondFork = {
-  template: DiamondTemplate;
-  branches: Record<BranchChoice, Phaser.GameObjects.Graphics>;
-  seal: Phaser.GameObjects.Graphics;
-  choice: BranchChoice | null;
-};
-type FloatingElementType = 'DEBRIS_DRIFT' | 'DRIFT_ICE' | 'HULL_REPAIR';
-type FloatingElementPlacement = {
-  type: FloatingElementType;
-  progress: number;
-  lane: number;
-  params: {
-    amplitude?: number;
-    phase?: number;
-    length?: number;
-    width?: number;
-    forkIndex?: number;
-    branch?: BranchChoice;
-  };
-};
-type FloatingElement = {
-  placement: FloatingElementPlacement;
-  visual: Phaser.GameObjects.Graphics;
-  baseX: number;
-  x: number;
-  y: number;
-  consumed: boolean;
-};
-
-const BOOST_GATE_LAYOUT = [
-  { progress: 900, offset: 0 },
-  { progress: 2050, offset: 48 },
-  { progress: 3260, offset: -24 },
-  { progress: 4380, offset: 0 },
-] as const;
-
-const DIAMOND_TEMPLATES: readonly DiamondTemplate[] = [
-  {
-    start: 1200,
-    end: 1950,
-    commit: 1320,
-    safeBranch: 'L',
-    safeHalfWidth: 44,
-    riskHalfWidth: 32,
-    safeOffset: 68,
-    riskOffset: 48,
-    safeWiggle: 24,
-    safeWiggleCycles: 4,
-    riskPips: 1,
-  },
-  {
-    start: 3450,
-    end: 4250,
-    commit: 3570,
-    safeBranch: 'R',
-    safeHalfWidth: 42,
-    riskHalfWidth: 24,
-    safeOffset: 72,
-    riskOffset: 52,
-    safeWiggle: 38,
-    safeWiggleCycles: 6,
-    riskPips: 3,
-  },
-];
-
-const FLOATING_ELEMENT_PLACEMENTS: readonly FloatingElementPlacement[] = [
-  { type: 'DEBRIS_DRIFT', progress: 650, lane: -0.35, params: { amplitude: 18, phase: 0.4 } },
-  { type: 'DEBRIS_DRIFT', progress: 2300, lane: 0.42, params: { amplitude: 22, phase: 2.1 } },
-  { type: 'DRIFT_ICE', progress: 2800, lane: 0.38, params: { length: 190, width: 76 } },
-  {
-    type: 'DEBRIS_DRIFT',
-    progress: 3900,
-    lane: 0.15,
-    params: { amplitude: 14, phase: 4.2, forkIndex: 1, branch: 'L' },
-  },
-  { type: 'DEBRIS_DRIFT', progress: 4550, lane: -0.4, params: { amplitude: 20, phase: 5.5 } },
-  { type: 'HULL_REPAIR', progress: 2580, lane: -0.72, params: {} },
-  { type: 'HULL_REPAIR', progress: 4860, lane: 0.58, params: {} },
-] as const;
 
 /** Day 1 feel track: deliberately fixed, hand-shaped, and free of generated content. */
 export class Game extends Phaser.Scene {
-  private track!: Phaser.GameObjects.Graphics;
+  private trackBuilder!: TrackBuilder;
   private wake!: Phaser.GameObjects.Graphics;
   private ship!: Phaser.GameObjects.Graphics;
   private sparks: Spark[] = [];
@@ -165,10 +70,11 @@ export class Game extends Phaser.Scene {
 
   create(): void {
     this.cameras.main.setBackgroundColor(NAVY);
-    this.drawTrack();
-    this.createDiamondForks();
-    this.createBoostGates();
-    this.createFloatingElements();
+    this.trackBuilder = new TrackBuilder(this, LOCAL_TEST_SECTOR);
+    const builtTrack = this.trackBuilder.build();
+    this.diamondForks = builtTrack.diamondForks;
+    this.boostGates = builtTrack.boostGates;
+    this.floatingElements = builtTrack.floatingElements;
     this.createWake();
     this.createSparkPool();
     this.createShip();
@@ -229,158 +135,15 @@ export class Game extends Phaser.Scene {
     this.drawWake();
     this.updateHud();
 
-    if (this.ship.y <= FINISH_Y) this.finishRun();
+    if (this.ship.y <= this.trackBuilder.layout.finishY) this.finishRun();
   }
 
   private centerAt(progress: number): number {
-    const p = Phaser.Math.Clamp(progress / TRACK_LENGTH, 0, 1);
-    return (
-      WORLD_W / 2 +
-      108 * Math.sin(p * 12.5 + 0.35) +
-      54 * Math.sin(p * 28.2 + 2.1) +
-      20 * Math.sin(p * 55.4 + 0.8)
-    );
+    return this.trackBuilder.centerAt(progress);
   }
 
   private halfWidthAt(progress: number): number {
-    const p = Phaser.Math.Clamp(progress / TRACK_LENGTH, 0, 1);
-    return 102 + 13 * Math.sin(p * 19 + 1.2) + 8 * Math.sin(p * 41 + 0.3) - p * 9;
-  }
-
-  private drawTrack(): void {
-    this.track = this.add.graphics().setDepth(0);
-    this.track.fillStyle(0x060913, 1).fillRect(0, 0, WORLD_W, START_Y + 280);
-
-    const left: Phaser.Math.Vector2[] = [];
-    const right: Phaser.Math.Vector2[] = [];
-    for (let progress = 0; progress <= TRACK_LENGTH; progress += 24) {
-      const y = START_Y - progress;
-      const center = this.centerAt(progress);
-      const halfWidth = this.halfWidthAt(progress);
-      left.push(new Phaser.Math.Vector2(center - halfWidth, y));
-      right.push(new Phaser.Math.Vector2(center + halfWidth, y));
-    }
-
-    const corridor = [...left, ...right.reverse()];
-    this.track.fillStyle(0x0e1526, 1).fillPoints(corridor, true);
-    this.track.lineStyle(18, 0x111a2f, 1).strokePoints(left, false);
-    this.track.lineStyle(18, 0x111a2f, 1).strokePoints([...right].reverse(), false);
-    this.track.lineStyle(2, CYAN, 0.72).strokePoints(left, false);
-    this.track.lineStyle(2, CYAN, 0.72).strokePoints([...right].reverse(), false);
-
-    for (let progress = 180; progress < TRACK_LENGTH; progress += 250) {
-      const y = START_Y - progress;
-      const center = this.centerAt(progress);
-      this.track.lineStyle(1, CYAN, 0.09).lineBetween(
-        center - this.halfWidthAt(progress) + 12,
-        y,
-        center + this.halfWidthAt(progress) - 12,
-        y,
-      );
-    }
-
-    const finishCenter = this.centerAt(TRACK_LENGTH);
-    const finishHalf = this.halfWidthAt(TRACK_LENGTH) - 4;
-    this.track.lineStyle(8, AMBER, 0.25).lineBetween(
-      finishCenter - finishHalf,
-      FINISH_Y,
-      finishCenter + finishHalf,
-      FINISH_Y,
-    );
-    this.track.lineStyle(2, AMBER, 1).lineBetween(
-      finishCenter - finishHalf,
-      FINISH_Y,
-      finishCenter + finishHalf,
-      FINISH_Y,
-    );
-
-    // The base corridor is removed inside each fork before its two authored branches are drawn.
-    for (const fork of DIAMOND_TEMPLATES) {
-      this.track.fillStyle(0x060913, 1).fillRect(0, START_Y - fork.end, WORLD_W, fork.end - fork.start);
-    }
-  }
-
-  private createDiamondForks(): void {
-    this.diamondForks = DIAMOND_TEMPLATES.map((template) => {
-      const branches = {
-        L: this.drawDiamondBranch(template, 'L'),
-        R: this.drawDiamondBranch(template, 'R'),
-      };
-      const mouthX = this.centerAt(template.commit);
-      const mouthY = START_Y - template.commit;
-      const seal = this.add.graphics({ x: mouthX, y: mouthY }).setDepth(2).setVisible(false);
-      seal.lineStyle(5, AMBER, 0.24);
-      seal.lineBetween(-18, -15, 18, 15).lineBetween(18, -15, -18, 15);
-      seal.lineStyle(2, AMBER, 1);
-      seal.lineBetween(-18, -15, 18, 15).lineBetween(18, -15, -18, 15);
-
-      this.drawForkSignage(template);
-      return { template, branches, seal, choice: null };
-    });
-  }
-
-  private drawDiamondBranch(
-    template: DiamondTemplate,
-    branch: BranchChoice,
-  ): Phaser.GameObjects.Graphics {
-    const visual = this.add.graphics().setDepth(1);
-    const left: Phaser.Math.Vector2[] = [];
-    const right: Phaser.Math.Vector2[] = [];
-
-    for (let progress = template.start; progress <= template.end; progress += 10) {
-      const geometry = this.diamondGeometryAt(template, branch, progress);
-      const y = START_Y - progress;
-      left.push(new Phaser.Math.Vector2(geometry.center - geometry.halfWidth, y));
-      right.push(new Phaser.Math.Vector2(geometry.center + geometry.halfWidth, y));
-    }
-
-    const corridor = [...left, ...right.slice().reverse()];
-    visual.fillStyle(0x0e1526, 1).fillPoints(corridor, true);
-    visual.lineStyle(16, 0x111a2f, 1).strokePoints(left, false);
-    visual.lineStyle(16, 0x111a2f, 1).strokePoints(right, false);
-    visual.lineStyle(2, CYAN, 0.72).strokePoints(left, false);
-    visual.lineStyle(2, CYAN, 0.72).strokePoints(right, false);
-    return visual;
-  }
-
-  private drawForkSignage(template: DiamondTemplate): void {
-    const progress = template.start - 105;
-    const y = START_Y - progress;
-    const center = this.centerAt(progress);
-    const safeSign = '▬▬▬';
-    const riskSign = `▬  ${Array.from({ length: template.riskPips }, () => '⚠').join(' ')}`;
-
-    for (const branch of ['L', 'R'] as const) {
-      const isSafe = branch === template.safeBranch;
-      this.add
-        .text(center + (branch === 'L' ? -62 : 62), y, isSafe ? safeSign : riskSign, {
-          fontFamily: '"Chakra Petch", "Arial Narrow", monospace',
-          fontSize: '14px',
-          fontStyle: 'bold',
-          color: isSafe ? '#00D4FF' : '#FFB300',
-          stroke: '#0A0E1A',
-          strokeThickness: 5,
-        })
-        .setOrigin(0.5)
-        .setDepth(5);
-    }
-
-    const commitment = this.add.graphics().setDepth(2);
-    const commitCenter = this.centerAt(template.commit);
-    const commitY = START_Y - template.commit;
-    const commitHalf = this.halfWidthAt(template.commit) - 4;
-    commitment.lineStyle(5, AMBER, 0.18).lineBetween(
-      commitCenter - commitHalf,
-      commitY,
-      commitCenter + commitHalf,
-      commitY,
-    );
-    commitment.lineStyle(2, AMBER, 0.9).lineBetween(
-      commitCenter - commitHalf,
-      commitY,
-      commitCenter + commitHalf,
-      commitY,
-    );
+    return this.trackBuilder.halfWidthAt(progress);
   }
 
   private diamondGeometryAt(
@@ -388,157 +151,26 @@ export class Game extends Phaser.Scene {
     branch: BranchChoice,
     progress: number,
   ): { center: number; halfWidth: number } {
-    const t = Phaser.Math.Clamp((progress - template.start) / (template.end - template.start), 0, 1);
-    const envelope = Math.sin(Math.PI * t);
-    const isSafe = branch === template.safeBranch;
-    const side = branch === 'L' ? -1 : 1;
-    const branchOffset = isSafe
-      ? envelope *
-        (template.safeOffset +
-          template.safeWiggle * Math.sin(template.safeWiggleCycles * Math.PI * 2 * t))
-      : envelope * template.riskOffset;
-    const targetHalfWidth = isSafe ? template.safeHalfWidth : template.riskHalfWidth;
-
-    return {
-      center: this.centerAt(progress) + side * branchOffset,
-      halfWidth: Phaser.Math.Linear(this.halfWidthAt(progress), targetHalfWidth, envelope),
-    };
+    return this.trackBuilder.diamondGeometryAt(template, branch, progress);
   }
 
   private createWake(): void {
     this.wake = this.add.graphics().setDepth(2);
   }
 
-  private createBoostGates(): void {
-    this.boostGates = BOOST_GATE_LAYOUT.map(({ progress, offset }) => {
-      const x = this.centerAt(progress) + offset;
-      const y = START_Y - progress;
-      const visual = this.add.graphics({ x, y }).setDepth(3);
-
-      visual.lineStyle(7, AMBER, 0.2);
-      visual.beginPath();
-      visual.moveTo(-34, 10);
-      visual.lineTo(-18, -10);
-      visual.lineTo(-2, 10);
-      visual.moveTo(2, 10);
-      visual.lineTo(18, -10);
-      visual.lineTo(34, 10);
-      visual.strokePath();
-      visual.lineStyle(3, AMBER, 1);
-      visual.beginPath();
-      visual.moveTo(-34, 10);
-      visual.lineTo(-18, -10);
-      visual.lineTo(-2, 10);
-      visual.moveTo(2, 10);
-      visual.lineTo(18, -10);
-      visual.lineTo(34, 10);
-      visual.strokePath();
-
-      return { visual, x, y, consumed: false };
-    });
-  }
-
-  private createFloatingElements(): void {
-    this.floatingElements = FLOATING_ELEMENT_PLACEMENTS.map((placement) => {
-      const position = this.floatingElementPosition(placement);
-      const visual = this.add.graphics({ x: position.x, y: position.y }).setDepth(3);
-
-      if (placement.type === 'DEBRIS_DRIFT') {
-        visual.fillStyle(RED, 0.22).fillCircle(0, 0, 18);
-        visual.fillStyle(0x341721, 1).fillPoints(
-          [
-            new Phaser.Math.Vector2(-12, -8),
-            new Phaser.Math.Vector2(-3, -14),
-            new Phaser.Math.Vector2(11, -9),
-            new Phaser.Math.Vector2(14, 4),
-            new Phaser.Math.Vector2(5, 13),
-            new Phaser.Math.Vector2(-10, 10),
-            new Phaser.Math.Vector2(-15, 1),
-          ],
-          true,
-        );
-        visual.lineStyle(3, RED, 0.95).strokeCircle(0, 0, 13);
-        visual.fillStyle(AMBER, 0.8).fillCircle(-4, -3, 2);
-      } else if (placement.type === 'DRIFT_ICE') {
-        const width = placement.params.width ?? 76;
-        const length = placement.params.length ?? 190;
-        visual.fillStyle(CYAN, 0.08).fillRoundedRect(-width / 2, -length / 2, width, length, 12);
-        visual.lineStyle(2, CYAN, 0.62).strokeRoundedRect(
-          -width / 2,
-          -length / 2,
-          width,
-          length,
-          12,
-        );
-        for (let y = -length / 2 + 22; y < length / 2; y += 34) {
-          visual.lineStyle(2, 0x8be9ff, 0.35).lineBetween(-width / 2 + 9, y + 10, width / 2 - 9, y - 10);
-        }
-      } else {
-        visual.fillStyle(AMBER, 0.18).fillCircle(0, 0, 21);
-        visual.fillStyle(NAVY, 1).fillPoints(
-          [
-            new Phaser.Math.Vector2(0, -15),
-            new Phaser.Math.Vector2(15, 0),
-            new Phaser.Math.Vector2(0, 15),
-            new Phaser.Math.Vector2(-15, 0),
-          ],
-          true,
-        );
-        visual.lineStyle(3, AMBER, 1).strokePoints(
-          [
-            new Phaser.Math.Vector2(0, -15),
-            new Phaser.Math.Vector2(15, 0),
-            new Phaser.Math.Vector2(0, 15),
-            new Phaser.Math.Vector2(-15, 0),
-          ],
-          true,
-        );
-        visual.fillStyle(0xe8f1ff, 1).fillRect(-3, -9, 6, 18).fillRect(-9, -3, 18, 6);
-      }
-
-      return {
-        placement,
-        visual,
-        baseX: position.x,
-        x: position.x,
-        y: position.y,
-        consumed: false,
-      };
-    });
-  }
-
-  private floatingElementPosition(placement: FloatingElementPlacement): { x: number; y: number } {
-    const forkIndex = placement.params.forkIndex;
-    const branch = placement.params.branch;
-    const geometry =
-      forkIndex !== undefined && branch
-        ? this.diamondGeometryAt(DIAMOND_TEMPLATES[forkIndex], branch, placement.progress)
-        : { center: this.centerAt(placement.progress), halfWidth: this.halfWidthAt(placement.progress) };
-
-    return {
-      x: geometry.center + placement.lane * Math.max(0, geometry.halfWidth - 20),
-      y: START_Y - placement.progress,
-    };
-  }
-
   private floatingElementAvailable(element: FloatingElement): boolean {
-    const forkIndex = element.placement.params.forkIndex;
-    const branch = element.placement.params.branch;
-    if (forkIndex === undefined || !branch) return true;
-    const choice = this.diamondForks[forkIndex].choice;
-    return choice === null || choice === branch;
+    return this.trackBuilder.elementIsAvailable(element, this.diamondForks);
   }
 
   private currentGrip(): number {
     for (const element of this.floatingElements) {
       if (element.placement.type !== 'DRIFT_ICE' || !this.floatingElementAvailable(element)) continue;
-      const width = element.placement.params.width ?? 76;
-      const length = element.placement.params.length ?? 190;
+      const { width, length, grip } = element.placement.params;
       if (
         Math.abs(this.ship.x - element.x) <= width / 2 &&
         Math.abs(this.ship.y - element.y) <= length / 2
       ) {
-        return 1.4;
+        return grip;
       }
     }
     return GRIP;
@@ -650,7 +282,7 @@ export class Game extends Phaser.Scene {
   }
 
   private resolveWallContact(): void {
-    const progress = START_Y - this.ship.y;
+    const progress = this.trackBuilder.startY - this.ship.y;
     const activeFork = this.diamondForks.find(
       ({ template, choice }) =>
         choice !== null && progress >= template.commit && progress <= template.end,
@@ -659,7 +291,7 @@ export class Game extends Phaser.Scene {
       ? this.diamondGeometryAt(activeFork.template, activeFork.choice as BranchChoice, progress)
       : { center: this.centerAt(progress), halfWidth: this.halfWidthAt(progress) };
     const center = geometry.center;
-    const limit = geometry.halfWidth - SHIP_RADIUS;
+    const limit = geometry.halfWidth - this.trackBuilder.layout.shipRadius;
     const offset = this.ship.x - center;
     if (Math.abs(offset) <= limit) return;
 
@@ -681,7 +313,7 @@ export class Game extends Phaser.Scene {
   }
 
   private updateForkCommitment(): void {
-    const progress = START_Y - this.ship.y;
+    const progress = this.trackBuilder.startY - this.ship.y;
     const forkIndex = this.diamondForks.findIndex(
       ({ template, choice }) =>
         choice === null && progress >= template.commit && progress <= template.end,
@@ -696,8 +328,9 @@ export class Game extends Phaser.Scene {
     fork.branches[other].setVisible(false);
     fork.seal
       .setPosition(
-        this.centerAt(fork.template.commit) + (other === 'L' ? -38 : 38),
-        START_Y - fork.template.commit,
+        this.centerAt(fork.template.commit) +
+          (other === 'L' ? -fork.template.sealOffset : fork.template.sealOffset),
+        this.trackBuilder.startY - fork.template.commit,
       )
       .setVisible(true);
   }
@@ -754,20 +387,25 @@ export class Game extends Phaser.Scene {
 
     for (const element of this.floatingElements) {
       if (element.placement.type === 'DEBRIS_DRIFT') {
-        const amplitude = element.placement.params.amplitude ?? 0;
-        const phase = element.placement.params.phase ?? 0;
-        element.x = element.baseX + Math.sin(this.elapsed * 0.9 + phase) * amplitude;
-        element.visual.setX(element.x).setRotation(Math.sin(this.elapsed * 0.55 + phase) * 0.3);
+        const { amplitude, phase, driftRate, spinRate, spinAmount } = element.placement.params;
+        element.x = element.baseX + Math.sin(this.elapsed * driftRate + phase) * amplitude;
+        element.visual
+          .setX(element.x)
+          .setRotation(Math.sin(this.elapsed * spinRate + phase) * spinAmount);
       } else if (element.placement.type === 'HULL_REPAIR') {
-        element.visual.setScale(0.96 + Math.sin(this.elapsed * 5) * 0.08);
+        const { pulseBase, pulseRate, pulseAmount } = element.placement.params;
+        element.visual.setScale(pulseBase + Math.sin(this.elapsed * pulseRate) * pulseAmount);
       }
 
       const available = this.floatingElementAvailable(element);
       element.visual.setVisible(available && !element.consumed);
       if (!available || element.consumed || element.placement.type === 'DRIFT_ICE') continue;
 
-      const collisionRadius = element.placement.type === 'HULL_REPAIR' ? 17 : 13;
-      if (Phaser.Math.Distance.Between(this.ship.x, this.ship.y, element.x, element.y) > SHIP_RADIUS + collisionRadius) {
+      const collisionRadius = element.placement.params.collisionRadius;
+      if (
+        Phaser.Math.Distance.Between(this.ship.x, this.ship.y, element.x, element.y) >
+        this.trackBuilder.layout.shipRadius + collisionRadius
+      ) {
         continue;
       }
 
@@ -815,10 +453,19 @@ export class Game extends Phaser.Scene {
     for (const gate of this.boostGates) {
       if (gate.consumed) continue;
 
-      const pulse = 0.82 + Math.sin(this.time.now * 0.007) * 0.18;
-      gate.visual.setAlpha(pulse).setScale(0.96 + pulse * 0.05);
+      const { definition } = gate;
+      const pulse =
+        definition.pulseBase + Math.sin(this.time.now * definition.pulseRate) * definition.pulseAmount;
+      gate.visual
+        .setAlpha(pulse)
+        .setScale(definition.scaleBase + pulse * definition.scaleAmount);
 
-      if (Math.abs(this.ship.x - gate.x) > 45 || Math.abs(this.ship.y - gate.y) > 22) continue;
+      if (
+        Math.abs(this.ship.x - gate.x) > definition.hitboxHalfWidth ||
+        Math.abs(this.ship.y - gate.y) > definition.hitboxHalfHeight
+      ) {
+        continue;
+      }
 
       gate.consumed = true;
       gate.visual.setAlpha(0.2).setScale(1);
@@ -869,7 +516,11 @@ export class Game extends Phaser.Scene {
 
   private updateHud(): void {
     const speed = Math.round(Math.hypot(this.vx, this.vy));
-    const progress = Phaser.Math.Clamp((START_Y - this.ship.y) / TRACK_LENGTH, 0, 1);
+    const progress = Phaser.Math.Clamp(
+      (this.trackBuilder.startY - this.ship.y) / this.trackBuilder.layout.trackLength,
+      0,
+      1,
+    );
     this.raceClock.setText(this.elapsed.toFixed(2));
     this.speedReadout.setText(speed.toString().padStart(3, '0'));
     this.hullReadout.setText(
@@ -917,7 +568,7 @@ export class Game extends Phaser.Scene {
     this.heldPointers.clear();
 
     this.ship
-      .setPosition(this.centerAt(0), START_Y)
+      .setPosition(this.centerAt(0), this.trackBuilder.startY)
       .setRotation(0)
       .setAlpha(1)
       .setVisible(true);
