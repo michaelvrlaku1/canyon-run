@@ -98,8 +98,13 @@ export class DailyEntry extends Phaser.Scene {
       board: boards.best,
       nemesis: nemesisFromBestBoard(boards.best),
       onIgnition: () => {
-        sessionAudio.startMusic();
         this.game.scene.start('Game', { daily });
+        // Keep audio in this gesture, but never make race start depend on it.
+        try {
+          sessionAudio.startMusic();
+        } catch {
+          // Missing or unplayable audio is intentionally a silent no-op.
+        }
       },
       tomorrow: {
         // DailyResponse does not yet expose tomorrow's code or confirmed element.

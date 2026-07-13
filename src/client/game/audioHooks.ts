@@ -44,7 +44,11 @@ export class AudioHooks {
     const audio = this.sounds.get(sound);
     if (!audio || this.muted) return;
     audio.currentTime = 0;
-    void audio.play().catch(() => undefined);
+    try {
+      void Promise.resolve(audio.play()).catch(() => undefined);
+    } catch {
+      // Optional audio must never interrupt gameplay.
+    }
   }
 
   startMusic(): void {
@@ -52,9 +56,13 @@ export class AudioHooks {
     const music = this.sounds.get('music');
     if (!music) return;
     this.musicStartRequested = true;
-    void music.play().catch(() => {
+    try {
+      void Promise.resolve(music.play()).catch(() => {
+        this.musicStartRequested = false;
+      });
+    } catch {
       this.musicStartRequested = false;
-    });
+    }
   }
 
   toggleMuted(): boolean {
