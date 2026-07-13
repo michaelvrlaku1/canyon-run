@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { GAME, PHYSICS } from '../../shared/constants';
 import { LOCAL_TEST_SECTOR } from '../game/localTestSector';
+import { RunTelemetryRecorder } from '../game/runTelemetry';
 import {
   TrackBuilder,
   type BoostGate,
@@ -36,6 +37,9 @@ export class Game extends Phaser.Scene {
   private diamondForks: DiamondFork[] = [];
   private routeChoices: BranchChoice[] = [];
   private floatingElements: FloatingElement[] = [];
+  private runTelemetry = new RunTelemetryRecorder();
+  private gatesHit = 0;
+  private checkpointsRecorded = 0;
 
   private raceClock!: Phaser.GameObjects.Text;
   private speedReadout!: Phaser.GameObjects.Text;
@@ -91,6 +95,13 @@ export class Game extends Phaser.Scene {
 
     if (this.state !== 'racing') return;
 
+    const previousElapsed = this.elapsed;
+    const previousX = this.ship.x;
+    const previousDistance = Phaser.Math.Clamp(
+      this.trackBuilder.startY - this.ship.y,
+      0,
+      this.trackBuilder.layout.trackLength,
+    );
     this.elapsed += dt;
     this.scrapeIFrames = Math.max(0, this.scrapeIFrames - dt);
     this.boostTimer = Math.max(0, Math.min(BOOST_T, this.boostTimer - dt));
@@ -132,6 +143,21 @@ export class Game extends Phaser.Scene {
     this.resolveWallContact();
     this.updateFloatingElements();
     this.updateBoostGates();
+    const currentDistance = Phaser.Math.Clamp(
+      this.trackBuilder.startY - this.ship.y,
+      0,
+      this.trackBuilder.layout.trackLength,
+    );
+    this.runTelemetry.sampleFrame({
+      previousTime: previousElapsed,
+      currentTime: this.elapsed,
+      previousX,
+      currentX: this.ship.x,
+      previousDistance,
+      currentDistance,
+      steer,
+    });
+    this.updateCheckpointSplits(currentDistance);
     this.drawWake();
     this.updateHud();
 
@@ -325,6 +351,7 @@ export class Game extends Phaser.Scene {
     const other: BranchChoice = choice === 'L' ? 'R' : 'L';
     fork.choice = choice;
     this.routeChoices[forkIndex] = choice;
+    this.runTelemetry.recordRoute(forkIndex, choice);
     fork.branches[other].setVisible(false);
     fork.seal
       .setPosition(
@@ -468,6 +495,7 @@ export class Game extends Phaser.Scene {
       }
 
       gate.consumed = true;
+      this.gatesHit += 1;
       gate.visual.setAlpha(0.2).setScale(1);
       this.boostTimer = BOOST_T;
 
@@ -529,6 +557,16 @@ export class Game extends Phaser.Scene {
     this.progressBar.setSize(3, Math.max(1, 470 * progress));
   }
 
+  private updateCheckpointSplits(progress: number): void {
+    while (
+      this.checkpointsRecorded < this.diamondForks.length &&
+      progress >= this.diamondForks[this.checkpointsRecorded].template.end
+    ) {
+      this.runTelemetry.recordCheckpoint(this.checkpointsRecorded, this.elapsed);
+      this.checkpointsRecorded += 1;
+    }
+  }
+
   private destroyShip(): void {
     this.state = 'destroyed';
     this.vx = 0;
@@ -542,7 +580,15 @@ export class Game extends Phaser.Scene {
     this.state = 'finished';
     this.vx = 0;
     this.vy = 0;
-    console.info(`[Canyon Run] route ${this.routeChoices.join('-')}`);
+    const submission = this.runTelemetry.assemble(LOCAL_TEST_SECTOR, {
+      rawTime: this.elapsed,
+      finishX: this.ship.x,
+      gatesHit: this.gatesHit,
+      hullRemaining: this.hull,
+      hullMax: HULL,
+    });
+    console.log(JSON.stringify(submission));
+    console.info('[Canyon Run telemetry]', JSON.stringify(this.runTelemetry.diagnostics()));
     this.showEndState('RUN COMPLETE', AMBER, `TIME  //  ${this.elapsed.toFixed(2)}s`);
   }
 
@@ -565,6 +611,8 @@ export class Game extends Phaser.Scene {
     this.scrapeIFrames = 0;
     this.boostTimer = 0;
     this.routeChoices = [];
+    this.gatesHit = 0;
+    this.checkpointsRecorded = 0;
     this.heldPointers.clear();
 
     this.ship
@@ -572,6 +620,7 @@ export class Game extends Phaser.Scene {
       .setRotation(0)
       .setAlpha(1)
       .setVisible(true);
+    this.runTelemetry.reset(this.ship.x);
     this.wake.clear();
     for (const spark of this.sparks) {
       spark.life = 0;

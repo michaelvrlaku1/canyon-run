@@ -1,0 +1,135 @@
+import type {
+  Landing,
+  Route,
+  RunSubmission,
+  SectorDef,
+  TelemetryPoint,
+} from '../../server/game/types';
+import type { BranchChoice } from './trackBuilder';
+
+export type ClientLandingToken = 'flyby';
+export type InputSample = [t: number, steer: number];
+
+type FrameSample = {
+  previousTime: number;
+  currentTime: number;
+  previousX: number;
+  currentX: number;
+  previousDistance: number;
+  currentDistance: number;
+  steer: number;
+};
+
+type SubmissionMetrics = {
+  rawTime: number;
+  finishX: number;
+  gatesHit: number;
+  hullRemaining: number;
+  hullMax: number;
+};
+
+const SAMPLE_INTERVAL = 0.1;
+const SERVER_FLYBY_TOKEN: Landing = 'skip';
+
+/** Records allocation-light run evidence and assembles the server's current submission contract. */
+export class RunTelemetryRecorder {
+  readonly landingToken: ClientLandingToken = 'flyby';
+  telemetry: TelemetryPoint[] = [];
+  routeSequence: BranchChoice[] = [];
+  checkpointSplits: number[] = [];
+  inputSamples: InputSample[] = [];
+
+  private nextSampleTime = SAMPLE_INTERVAL;
+
+  reset(startX: number): void {
+    this.telemetry = [[0, this.quantize(startX), 0]];
+    this.routeSequence = [];
+    this.checkpointSplits = [];
+    this.inputSamples = [[0, 0]];
+    this.nextSampleTime = SAMPLE_INTERVAL;
+  }
+
+  sampleFrame(frame: FrameSample): void {
+    const duration = frame.currentTime - frame.previousTime;
+    if (duration <= 0) return;
+
+    while (this.nextSampleTime <= frame.currentTime + Number.EPSILON) {
+      const alpha = Math.max(
+        0,
+        Math.min((this.nextSampleTime - frame.previousTime) / duration, 1),
+      );
+      const x = frame.previousX + (frame.currentX - frame.previousX) * alpha;
+      const distance =
+        frame.previousDistance + (frame.currentDistance - frame.previousDistance) * alpha;
+      const sampleTime = this.quantize(this.nextSampleTime);
+      const priorDistance = this.telemetry.at(-1)?.[2] ?? 0;
+      this.telemetry.push([
+        sampleTime,
+        this.quantize(x),
+        Math.max(priorDistance, this.quantize(distance)),
+      ]);
+      this.inputSamples.push([sampleTime, frame.steer]);
+      this.nextSampleTime = this.quantize(this.nextSampleTime + SAMPLE_INTERVAL);
+    }
+  }
+
+  recordRoute(index: number, choice: BranchChoice): void {
+    this.routeSequence[index] = choice;
+  }
+
+  recordCheckpoint(index: number, elapsed: number): void {
+    this.checkpointSplits[index] = this.quantize(elapsed);
+  }
+
+  assemble(sector: SectorDef, metrics: SubmissionMetrics): RunSubmission {
+    const routeToken = this.routeSequence.join('-');
+    if (!(routeToken in sector.routes)) {
+      throw new Error(`Cannot assemble submission for incomplete route: ${routeToken || '(none)'}`);
+    }
+    const route = routeToken as Route;
+    const routeDefinition = sector.routes[route];
+    this.ensureFinishSample(metrics.rawTime, metrics.finishX, routeDefinition.pathLength);
+
+    return {
+      telemetry: this.telemetry.map((point) => [...point]),
+      route,
+      landing: SERVER_FLYBY_TOKEN,
+      rawMetrics: {
+        rawTime: this.quantize(metrics.rawTime),
+        gatesHit: metrics.gatesHit,
+        gatesOnChosenRoute: routeDefinition.gates,
+        hullRemaining: metrics.hullRemaining,
+        hullMax: metrics.hullMax,
+      },
+    };
+  }
+
+  diagnostics(): {
+    landingToken: ClientLandingToken;
+    routeSequence: BranchChoice[];
+    checkpointSplits: number[];
+    inputSamples: InputSample[];
+  } {
+    return {
+      landingToken: this.landingToken,
+      routeSequence: [...this.routeSequence],
+      checkpointSplits: [...this.checkpointSplits],
+      inputSamples: this.inputSamples.map((sample) => [...sample]),
+    };
+  }
+
+  private ensureFinishSample(rawTime: number, finishX: number, finishDistance: number): void {
+    const last = this.telemetry.at(-1);
+    if (!last || last[2] >= finishDistance - 3) return;
+    const sampleTime = rawTime - last[0] >= 0.07 ? rawTime : last[0] + SAMPLE_INTERVAL;
+    this.telemetry.push([
+      this.quantize(sampleTime),
+      this.quantize(finishX),
+      this.quantize(finishDistance),
+    ]);
+  }
+
+  private quantize(value: number): number {
+    return Number(value.toFixed(3));
+  }
+}
