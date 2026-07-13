@@ -3,6 +3,8 @@
   "compilerOptions": {
     "lib": ["WebWorker", "ES2023"],
 
+    "noEmit": false,
+
     "outDir": "../dist/types/shared",
 
     "tsBuildInfoFile": "../dist/types/shared/tsconfig.tsbuildinfo",

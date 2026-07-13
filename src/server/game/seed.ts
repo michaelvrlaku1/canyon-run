@@ -1,6 +1,6 @@
 import { pickSectorCode, pickSectorName } from '../../shared/names';
+import { LOCAL_TEST_TRACK } from '../../shared/authoredTrack';
 import { routeDefinitionsForTrack } from '../../shared/trackRoutes';
-import { LOCAL_TEST_TRACK } from '../../client/game/localTestSector';
 import type { Route, SectorDef } from './types';
 
 export const utcDate = (now = new Date()): string => now.toISOString().slice(0, 10);

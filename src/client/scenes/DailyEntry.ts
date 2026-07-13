@@ -111,7 +111,9 @@ export class DailyEntry extends Phaser.Scene {
         sectorCode: '',
         confirmedElement: '',
         voteState: daily.voteState,
-        votedFor: daily.userDayState.votedFor,
+        ...(daily.userDayState.votedFor === undefined
+          ? {}
+          : { votedFor: daily.userDayState.votedFor }),
         canVote:
           Boolean(daily.userDayState.firstTime) &&
           !this.voteInFlight &&

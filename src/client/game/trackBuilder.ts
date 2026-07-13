@@ -1,103 +1,21 @@
 import Phaser from 'phaser';
 import type { Route, SectorDef } from '../../shared/api';
+import type {
+  BranchChoice,
+  ClientSectorDef,
+  DiamondTemplate,
+  FloatingElementPlacement,
+  TrackLayout,
+} from '../../shared/authoredTrack';
 import { LANDING } from '../../shared/constants';
 
-export type BranchChoice = 'L' | 'R';
-
-export type DiamondTemplate = {
-  start: number;
-  end: number;
-  commit: number;
-  safeBranch: BranchChoice;
-  safeHalfWidth: number;
-  riskHalfWidth: number;
-  safeOffset: number;
-  riskOffset: number;
-  safeWiggle: number;
-  safeWiggleCycles: number;
-  riskPips: number;
-  signageLead: number;
-  sealOffset: number;
-};
-
-type ForkBinding = {
-  forkIndex?: number;
-  branch?: BranchChoice;
-};
-
-export type DebrisPlacement = {
-  type: 'DEBRIS_DRIFT';
-  progress: number;
-  lane: number;
-  params: ForkBinding & {
-    amplitude: number;
-    phase: number;
-    driftRate: number;
-    spinRate: number;
-    spinAmount: number;
-    collisionRadius: number;
-  };
-};
-
-export type DriftIcePlacement = {
-  type: 'DRIFT_ICE';
-  progress: number;
-  lane: number;
-  params: ForkBinding & {
-    length: number;
-    width: number;
-    grip: number;
-  };
-};
-
-export type HullRepairPlacement = {
-  type: 'HULL_REPAIR';
-  progress: number;
-  lane: number;
-  params: ForkBinding & {
-    collisionRadius: number;
-    pulseBase: number;
-    pulseAmount: number;
-    pulseRate: number;
-  };
-};
-
-export type FloatingElementPlacement =
-  | DebrisPlacement
-  | DriftIcePlacement
-  | HullRepairPlacement;
-
-export type TrackLayout = {
-  worldWidth: number;
-  trackLength: number;
-  startPadding: number;
-  finishY: number;
-  shipRadius: number;
-  telemetryOriginX: number;
-  submissionRoute: Route;
-  canyon: {
-    centerline?: ReadonlyArray<readonly [x: number, progress: number]>;
-    centerWaves: ReadonlyArray<{ amplitude: number; frequency: number; phase: number }>;
-    halfWidthBase: number;
-    halfWidthWaves: ReadonlyArray<{ amplitude: number; frequency: number; phase: number }>;
-    halfWidthTaper: number;
-  };
-  forks: readonly DiamondTemplate[];
-  boostGates: ReadonlyArray<{
-    progress: number;
-    offset: number;
-    hitboxHalfWidth: number;
-    hitboxHalfHeight: number;
-    pulseBase: number;
-    pulseAmount: number;
-    pulseRate: number;
-    scaleBase: number;
-    scaleAmount: number;
-  }>;
-  elements: readonly FloatingElementPlacement[];
-};
-
-export type ClientSectorDef = SectorDef & { track: TrackLayout };
+export type {
+  BranchChoice,
+  ClientSectorDef,
+  DiamondTemplate,
+  FloatingElementPlacement,
+  TrackLayout,
+} from '../../shared/authoredTrack';
 
 export type BoostGate = {
   definition: TrackLayout['boostGates'][number];
