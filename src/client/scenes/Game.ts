@@ -1,8 +1,10 @@
 import Phaser from 'phaser';
+import type { RunSubmission, SectorDef, SubmitRunResponse } from '../../shared/api';
 import { GAME, PHYSICS } from '../../shared/constants';
 import { AudioHooks } from '../game/audioHooks';
 import { LOCAL_TEST_SECTOR } from '../game/localTestSector';
 import { RunTelemetryRecorder } from '../game/runTelemetry';
+import { getDaily, submitRun } from '../net/api';
 import {
   TrackBuilder,
   type BoostGate,
@@ -19,6 +21,7 @@ const CYAN = 0x00d4ff;
 const AMBER = 0xffb300;
 const NAVY = 0x0a0e1a;
 const RED = 0xff4757;
+const USE_FIXTURE = false;
 
 type EndState = 'racing' | 'destroyed' | 'finished';
 type Spark = {
@@ -42,6 +45,14 @@ export class Game extends Phaser.Scene {
   private runTelemetry = new RunTelemetryRecorder();
   private gatesHit = 0;
   private checkpointsRecorded = 0;
+  private wallScrapes = 0;
+  private dnfPending = false;
+  private ready = false;
+  private bootRequestInFlight = false;
+  private currentSector!: SectorDef;
+  private pendingSubmission: RunSubmission | null = null;
+  private bootOverlay: Phaser.GameObjects.Container | null = null;
+  private retryAction: () => void = () => this.resetRun();
 
   private raceClock!: Phaser.GameObjects.Text;
   private speedReadout!: Phaser.GameObjects.Text;
@@ -65,6 +76,7 @@ export class Game extends Phaser.Scene {
   private vy = -70;
   private facing = -Math.PI / 2;
   private hull: number = HULL;
+  private hullMax: number = HULL;
   private elapsed = 0;
   private scrapeIFrames = 0;
   private boostTimer = 0;
@@ -81,7 +93,85 @@ export class Game extends Phaser.Scene {
 
   create(): void {
     this.cameras.main.setBackgroundColor(NAVY);
-    this.trackBuilder = new TrackBuilder(this, LOCAL_TEST_SECTOR);
+    this.input.once('pointerdown', () => this.audioHooks.startMusic());
+    this.input.keyboard?.once('keydown', () => this.audioHooks.startMusic());
+    if (USE_FIXTURE) {
+      this.initializeGame(LOCAL_TEST_SECTOR);
+    } else {
+      void this.loadDailySector();
+    }
+  }
+
+  private async loadDailySector(): Promise<void> {
+    if (this.bootRequestInFlight || this.ready) return;
+    this.bootRequestInFlight = true;
+    this.showBootPanel('ESTABLISHING UPLINK', 'REQUESTING DAILY SECTOR');
+    const result = await getDaily();
+    this.bootRequestInFlight = false;
+
+    if (!result.ok) {
+      this.showBootPanel('UPLINK LOST', 'DAILY SECTOR UNAVAILABLE', 'RETRY', () => {
+        void this.loadDailySector();
+      });
+      return;
+    }
+
+    this.initializeGame(result.data.sectorDef);
+  }
+
+  private showBootPanel(
+    label: string,
+    detail: string,
+    actionLabel?: string,
+    action?: () => void,
+  ): void {
+    this.bootOverlay?.destroy(true);
+    const children: Phaser.GameObjects.GameObject[] = [
+      this.add.rectangle(190, 300, 380, 600, NAVY, 1),
+      this.add
+        .text(190, 245, label, {
+          fontFamily: '"Chakra Petch", "Arial Narrow", monospace',
+          fontSize: '24px',
+          fontStyle: 'bold',
+          color: '#FFB300',
+          stroke: '#0A0E1A',
+          strokeThickness: 6,
+        })
+        .setOrigin(0.5),
+      this.add
+        .text(190, 287, detail, {
+          fontFamily: '"Chakra Petch", "Arial Narrow", monospace',
+          fontSize: '11px',
+          fontStyle: 'bold',
+          color: '#00D4FF',
+          letterSpacing: 1,
+        })
+        .setOrigin(0.5),
+    ];
+    if (actionLabel && action) {
+      const button = this.add
+        .text(190, 350, actionLabel, {
+          fontFamily: '"Chakra Petch", "Arial Narrow", monospace',
+          fontSize: '17px',
+          fontStyle: 'bold',
+          color: '#0A0E1A',
+          backgroundColor: '#00D4FF',
+          padding: { x: 24, y: 14 },
+        })
+        .setOrigin(0.5)
+        .setInteractive({ useHandCursor: true });
+      button.on('pointerdown', action);
+      children.push(button);
+    }
+    this.bootOverlay = this.add.container(0, 0, children).setDepth(100).setScrollFactor(0);
+  }
+
+  private initializeGame(sector: SectorDef): void {
+    this.bootOverlay?.destroy(true);
+    this.bootOverlay = null;
+    this.currentSector = sector;
+    this.hullMax = sector.oneHullSunday ? 1 : HULL;
+    this.trackBuilder = new TrackBuilder(this, sector);
     const builtTrack = this.trackBuilder.build();
     this.diamondForks = builtTrack.diamondForks;
     this.boostGates = builtTrack.boostGates;
@@ -93,17 +183,19 @@ export class Game extends Phaser.Scene {
     this.bindControls();
 
     this.cameras.main.startFollow(this.ship, true, 0.16, 0.16, 0, 115);
+    this.ready = true;
     this.resetRun();
   }
 
   override update(_time: number, deltaMs: number): void {
+    if (!this.ready) return;
     const dt = Math.min(deltaMs / 1000, 1 / 30);
     this.updateSparks(dt);
 
     if (this.state !== 'racing') return;
 
     const previousElapsed = this.elapsed;
-    const previousX = this.ship.x;
+    const previousX = this.ship.x - this.trackBuilder.layout.telemetryOriginX;
     const previousDistance = Phaser.Math.Clamp(
       this.trackBuilder.startY - this.ship.y,
       0,
@@ -159,12 +251,22 @@ export class Game extends Phaser.Scene {
       previousTime: previousElapsed,
       currentTime: this.elapsed,
       previousX,
-      currentX: this.ship.x,
+      currentX: this.ship.x - this.trackBuilder.layout.telemetryOriginX,
       previousDistance,
       currentDistance,
       steer,
     });
     this.updateCheckpointSplits(currentDistance);
+    if (this.dnfPending) {
+      this.dnfPending = false;
+      this.runTelemetry.flushTerminal(
+        this.elapsed,
+        this.ship.x - this.trackBuilder.layout.telemetryOriginX,
+        currentDistance,
+      );
+      void this.completeRun(true);
+      return;
+    }
     this.drawWake();
     this.updateHud();
 
@@ -276,10 +378,10 @@ export class Game extends Phaser.Scene {
       .setVisible(false)
       .setInteractive({ useHandCursor: true });
 
-    this.retryButton.on('pointerdown', () => this.resetRun());
+    this.retryButton.on('pointerdown', () => this.retryAction());
     this.stamp.on('pointerdown', () => {
       const now = this.time.now;
-      if (now - this.lastStampTap <= 350) this.resetRun();
+      if (now - this.lastStampTap <= 350) this.retryAction();
       this.lastStampTap = now;
     });
   }
@@ -304,7 +406,7 @@ export class Game extends Phaser.Scene {
     this.keys = keyboard.addKeys('A,D,R') as typeof this.keys;
     this.cursors = keyboard.createCursorKeys();
     this.keys.R.on('down', () => {
-      if (this.state !== 'racing') this.resetRun();
+      if (this.state !== 'racing') this.retryAction();
     });
   }
 
@@ -347,6 +449,10 @@ export class Game extends Phaser.Scene {
     this.vy *= 0.6;
     this.vx -= side * 28;
     this.hull -= 1;
+    this.wallScrapes += 1;
+    this.runTelemetry.markScrape(
+      center - this.trackBuilder.layout.telemetryOriginX + side * (geometry.halfWidth + 1),
+    );
     this.scrapeIFrames = PHYSICS.SCRAPE_IFRAMES;
     this.audioHooks.play('scrape');
     this.spawnSparks(side);
@@ -464,7 +570,7 @@ export class Game extends Phaser.Scene {
       } else {
         element.consumed = true;
         element.visual.setVisible(false);
-        this.hull = Math.min(HULL, this.hull + 1);
+        this.hull = Math.min(this.hullMax, this.hull + 1);
         this.spawnRepairBurst(element.x, element.y);
         this.cameras.main.flash(90, 255, 179, 0, false);
         this.hullReadout.setColor('#FFFFFF');
@@ -574,7 +680,7 @@ export class Game extends Phaser.Scene {
     this.raceClock.setText(this.elapsed.toFixed(2));
     this.speedReadout.setText(speed.toString().padStart(3, '0'));
     this.hullReadout.setText(
-      Array.from({ length: HULL }, (_, index) => (index < this.hull ? '◆' : '◇')).join(' '),
+      Array.from({ length: this.hullMax }, (_, index) => (index < this.hull ? '◆' : '◇')).join(' '),
     );
     this.progressBar.setSize(3, Math.max(1, 470 * progress));
   }
@@ -594,7 +700,7 @@ export class Game extends Phaser.Scene {
     this.vy = 0;
     this.ship.setVisible(false);
     this.wake.clear();
-    this.showEndState('SHIP DESTROYED', RED, `DNF  //  ${this.elapsed.toFixed(2)}s`);
+    this.dnfPending = true;
   }
 
   private finishRun(): void {
@@ -602,16 +708,84 @@ export class Game extends Phaser.Scene {
     this.vx = 0;
     this.vy = 0;
     this.audioHooks.play('finish');
-    const submission = this.runTelemetry.assemble(LOCAL_TEST_SECTOR, {
+    void this.completeRun(false);
+  }
+
+  private async completeRun(dnf: boolean): Promise<void> {
+    const submission = this.runTelemetry.assemble(this.currentSector, {
       rawTime: this.elapsed,
-      finishX: this.ship.x,
+      finishX: this.ship.x - this.trackBuilder.layout.telemetryOriginX,
       gatesHit: this.gatesHit,
-      hullRemaining: this.hull,
-      hullMax: HULL,
+      hullRemaining: Math.max(0, this.hullMax - this.wallScrapes),
+      hullMax: this.hullMax,
+      dnf,
     });
+    this.pendingSubmission = submission;
     console.log(JSON.stringify(submission));
     console.info('[Canyon Run telemetry]', JSON.stringify(this.runTelemetry.diagnostics()));
-    this.showEndState('RUN COMPLETE', AMBER, `TIME  //  ${this.elapsed.toFixed(2)}s`);
+    this.showEndState(
+      dnf ? 'DNF' : 'RUN COMPLETE',
+      dnf ? RED : AMBER,
+      `${dnf ? 'DNF' : 'TIME'}  //  ${this.elapsed.toFixed(2)}s\nTRANSMITTING RUN DATA`,
+    );
+    this.retryButton.setVisible(false);
+
+    if (USE_FIXTURE) {
+      this.showEndState(
+        dnf ? 'FIXTURE DNF' : 'FIXTURE RUN',
+        dnf ? RED : AMBER,
+        `${dnf ? 'DNF' : 'TIME'}  //  ${this.elapsed.toFixed(2)}s\nLOCAL FIXTURE — NOT SUBMITTED`,
+      );
+      return;
+    }
+
+    await this.submitPendingRun();
+  }
+
+  private async submitPendingRun(): Promise<void> {
+    const submission = this.pendingSubmission;
+    if (!submission) return;
+    this.retryButton.setVisible(false);
+    this.statusReadout.setText('TRANSMITTING RUN DATA');
+    const result = await submitRun(submission);
+    if (!result.ok) {
+      this.showSyncFailure(submission.rawMetrics.rawTime);
+      return;
+    }
+    this.showDebrief(result.data, Boolean(submission.rawMetrics.dnf));
+  }
+
+  private showSyncFailure(localTime: number): void {
+    this.showEndState(
+      'UPLINK LOST',
+      RED,
+      `LOCAL TIME  //  ${localTime.toFixed(2)}s\nRUN DATA HELD FOR RESYNC`,
+    );
+    this.retryButton.setText('↻ RESYNC');
+    this.retryAction = () => {
+      void this.submitPendingRun();
+    };
+  }
+
+  private showDebrief(result: SubmitRunResponse, dnf: boolean): void {
+    if (dnf || !('rank' in result)) {
+      this.showEndState(
+        'DNF',
+        RED,
+        `DNF  //  ${result.finalTime.toFixed(2)}s\nRUN LOGGED`,
+      );
+      return;
+    }
+
+    const label = result.isFirstRun ? 'FIRST RUN' : result.pbImproved ? 'BEST' : 'RUN LOGGED';
+    const nemesisLine = result.nemesis
+      ? `▲ ${result.nemesis.gap.toFixed(2)}s BEHIND: ${result.nemesis.callsign}`
+      : 'NO ACTIVE NEMESIS';
+    this.showEndState(
+      label,
+      AMBER,
+      `TIME  //  ${result.finalTime.toFixed(2)}s\nRANK  //  ${result.rank}\n${nemesisLine}`,
+    );
   }
 
   private showEndState(label: string, color: number, detail: string): void {
@@ -619,14 +793,16 @@ export class Game extends Phaser.Scene {
     this.statusReadout.setText('R KEY OR THUMB-ZONE RETRY');
     this.stamp.setText(label).setColor(Phaser.Display.Color.IntegerToColor(color).rgba).setVisible(true);
     this.resultTime.setText(detail).setVisible(true);
+    this.retryButton.setText('↻ RETRY');
     this.retryButton.setVisible(true);
+    this.retryAction = () => this.resetRun();
     this.lastStampTap = -Infinity;
   }
 
   private resetRun(): void {
     this.state = 'racing';
     this.elapsed = 0;
-    this.hull = HULL;
+    this.hull = this.hullMax;
     this.facing = -Math.PI / 2;
     this.vx = 0;
     this.vy = -70;
@@ -635,6 +811,10 @@ export class Game extends Phaser.Scene {
     this.routeChoices = [];
     this.gatesHit = 0;
     this.checkpointsRecorded = 0;
+    this.wallScrapes = 0;
+    this.dnfPending = false;
+    this.pendingSubmission = null;
+    this.retryAction = () => this.resetRun();
     this.heldPointers.clear();
 
     this.ship
@@ -642,7 +822,14 @@ export class Game extends Phaser.Scene {
       .setRotation(0)
       .setAlpha(1)
       .setVisible(true);
-    this.runTelemetry.reset(this.ship.x);
+    this.runTelemetry.reset(this.ship.x - this.trackBuilder.layout.telemetryOriginX);
+    if (this.diamondForks.length === 0) {
+      const choices = this.trackBuilder.layout.submissionRoute.split('-') as BranchChoice[];
+      choices.forEach((choice, index) => {
+        this.routeChoices[index] = choice;
+        this.runTelemetry.recordRoute(index, choice);
+      });
+    }
     this.wake.clear();
     for (const spark of this.sparks) {
       spark.life = 0;
@@ -670,10 +857,11 @@ export class Game extends Phaser.Scene {
     this.stamp.setVisible(false);
     this.resultTime.setVisible(false);
     this.retryButton.setVisible(false);
+    this.retryButton.setText('↻ RETRY');
     this.statusReadout.setText('HOLD LEFT / RIGHT TO BANK');
     this.raceClock.setText('0.00');
     this.speedReadout.setText('070');
-    this.hullReadout.setText(Array.from({ length: HULL }, () => '◆').join(' '));
+    this.hullReadout.setText(Array.from({ length: this.hullMax }, () => '◆').join(' '));
     this.progressBar.setSize(3, 1);
   }
 }

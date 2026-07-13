@@ -10,6 +10,8 @@ const LOCAL_TEST_TRACK = {
   startPadding: 300,
   finishY: 300,
   shipRadius: 10,
+  telemetryOriginX: 0,
+  submissionRoute: 'L-L',
   canyon: {
     centerWaves: [
       { amplitude: 108, frequency: 12.5, phase: 0.35 },

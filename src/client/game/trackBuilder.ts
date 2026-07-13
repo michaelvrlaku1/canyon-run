@@ -72,7 +72,10 @@ export type TrackLayout = {
   startPadding: number;
   finishY: number;
   shipRadius: number;
+  telemetryOriginX: number;
+  submissionRoute: Route;
   canyon: {
+    centerline?: ReadonlyArray<readonly [x: number, progress: number]>;
     centerWaves: ReadonlyArray<{ amplitude: number; frequency: number; phase: number }>;
     halfWidthBase: number;
     halfWidthWaves: ReadonlyArray<{ amplitude: number; frequency: number; phase: number }>;
@@ -136,9 +139,9 @@ export class TrackBuilder {
 
   constructor(
     private readonly scene: Phaser.Scene,
-    readonly sector: ClientSectorDef,
+    readonly sector: SectorDef,
   ) {
-    this.layout = sector.track;
+    this.layout = hasTrackLayout(sector) ? sector.track : trackLayoutFromSector(sector);
     this.startY = this.layout.trackLength + this.layout.startPadding;
   }
 
@@ -153,6 +156,10 @@ export class TrackBuilder {
   }
 
   centerAt(progress: number): number {
+    const centerline = this.layout.canyon.centerline;
+    if (centerline && centerline.length > 0) {
+      return this.layout.worldWidth / 2 + interpolateCenterline(centerline, progress);
+    }
     const p = Phaser.Math.Clamp(progress / this.layout.trackLength, 0, 1);
     return (
       this.layout.worldWidth / 2 +
@@ -445,6 +452,89 @@ export class TrackBuilder {
       y: this.startY - placement.progress,
     };
   }
+}
+
+function hasTrackLayout(sector: SectorDef): sector is ClientSectorDef {
+  return 'track' in sector && typeof sector.track === 'object' && sector.track !== null;
+}
+
+function interpolateCenterline(
+  centerline: ReadonlyArray<readonly [x: number, progress: number]>,
+  progress: number,
+): number {
+  const first = centerline[0];
+  if (!first || progress <= first[1]) return first?.[0] ?? 0;
+  for (let index = 1; index < centerline.length; index += 1) {
+    const next = centerline[index];
+    const previous = centerline[index - 1];
+    if (!next || !previous || progress > next[1]) continue;
+    const span = next[1] - previous[1];
+    const alpha = span <= 0 ? 0 : (progress - previous[1]) / span;
+    return previous[0] + (next[0] - previous[0]) * alpha;
+  }
+  return centerline.at(-1)?.[0] ?? 0;
+}
+
+function trackLayoutFromSector(sector: SectorDef): TrackLayout {
+  const submissionRoute: Route = 'L-L';
+  const route = sector.routes[submissionRoute];
+  const worldWidth = 700;
+  const centerAt = (progress: number) => interpolateCenterline(route.centerline, progress);
+  const boostGates = route.gatePositions.map(([gateX, progress]) => ({
+    progress,
+    offset: gateX - centerAt(progress),
+    hitboxHalfWidth: 45,
+    hitboxHalfHeight: 22,
+    pulseBase: 0.82,
+    pulseAmount: 0.18,
+    pulseRate: 0.007,
+    scaleBase: 0.96,
+    scaleAmount: 0.05,
+  }));
+  const elements: FloatingElementPlacement[] = [];
+  if (sector.elements.includes('DRIFT_ICE')) {
+    elements.push({
+      type: 'DRIFT_ICE',
+      progress: Math.round(route.pathLength * 0.55),
+      lane: 0.38,
+      params: { length: 190, width: 76, grip: 1.4 },
+    });
+  }
+  if (sector.elements.includes('DEBRIS_DRIFT')) {
+    elements.push({
+      type: 'DEBRIS_DRIFT',
+      progress: Math.round(route.pathLength * 0.68),
+      lane: -0.4,
+      params: {
+        amplitude: 20,
+        phase: (sector.seed % 628) / 100,
+        driftRate: 0.9,
+        spinRate: 0.55,
+        spinAmount: 0.3,
+        collisionRadius: 13,
+      },
+    });
+  }
+
+  return {
+    worldWidth,
+    trackLength: route.pathLength,
+    startPadding: 300,
+    finishY: 300,
+    shipRadius: 10,
+    telemetryOriginX: worldWidth / 2,
+    submissionRoute,
+    canyon: {
+      centerline: route.centerline,
+      centerWaves: [],
+      halfWidthBase: route.halfWidth,
+      halfWidthWaves: [],
+      halfWidthTaper: 0,
+    },
+    forks: [],
+    boostGates,
+    elements,
+  };
 }
 
 export function routeDefinitionsForTrack(track: TrackLayout): Record<Route, RouteDefinition> {

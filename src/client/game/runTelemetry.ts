@@ -26,6 +26,7 @@ type SubmissionMetrics = {
   gatesHit: number;
   hullRemaining: number;
   hullMax: number;
+  dnf?: boolean;
 };
 
 const SAMPLE_INTERVAL = 0.1;
@@ -40,6 +41,7 @@ export class RunTelemetryRecorder {
   inputSamples: InputSample[] = [];
 
   private nextSampleTime = SAMPLE_INTERVAL;
+  private pendingXOverride: number | null = null;
 
   reset(startX: number): void {
     this.telemetry = [[0, this.quantize(startX), 0]];
@@ -47,6 +49,7 @@ export class RunTelemetryRecorder {
     this.checkpointSplits = [];
     this.inputSamples = [[0, 0]];
     this.nextSampleTime = SAMPLE_INTERVAL;
+    this.pendingXOverride = null;
   }
 
   sampleFrame(frame: FrameSample): void {
@@ -63,14 +66,34 @@ export class RunTelemetryRecorder {
         frame.previousDistance + (frame.currentDistance - frame.previousDistance) * alpha;
       const sampleTime = this.quantize(this.nextSampleTime);
       const priorDistance = this.telemetry.at(-1)?.[2] ?? 0;
+      const sampledX = this.pendingXOverride ?? x;
       this.telemetry.push([
         sampleTime,
-        this.quantize(x),
+        this.quantize(sampledX),
         Math.max(priorDistance, this.quantize(distance)),
       ]);
       this.inputSamples.push([sampleTime, frame.steer]);
+      this.pendingXOverride = null;
       this.nextSampleTime = this.quantize(this.nextSampleTime + SAMPLE_INTERVAL);
     }
+  }
+
+  markScrape(contactX: number): void {
+    this.pendingXOverride = contactX;
+  }
+
+  flushTerminal(elapsed: number, x: number, distance: number): void {
+    if (this.pendingXOverride === null) return;
+    const last = this.telemetry.at(-1);
+    if (!last) return;
+    const sampleTime = Math.max(elapsed, last[0] + SAMPLE_INTERVAL);
+    this.telemetry.push([
+      this.quantize(sampleTime),
+      this.quantize(this.pendingXOverride ?? x),
+      Math.max(last[2], this.quantize(distance)),
+    ]);
+    this.inputSamples.push([this.quantize(sampleTime), 0]);
+    this.pendingXOverride = null;
   }
 
   recordRoute(index: number, choice: BranchChoice): void {
@@ -88,7 +111,9 @@ export class RunTelemetryRecorder {
     }
     const route = routeToken as Route;
     const routeDefinition = sector.routes[route];
-    this.ensureFinishSample(metrics.rawTime, metrics.finishX, routeDefinition.pathLength);
+    if (!metrics.dnf) {
+      this.ensureFinishSample(metrics.rawTime, metrics.finishX, routeDefinition.pathLength);
+    }
 
     return {
       telemetry: this.telemetry.map((point) => [...point]),
@@ -100,6 +125,7 @@ export class RunTelemetryRecorder {
         gatesOnChosenRoute: routeDefinition.gates,
         hullRemaining: metrics.hullRemaining,
         hullMax: metrics.hullMax,
+        ...(metrics.dnf ? { dnf: true } : {}),
       },
     };
   }
