@@ -8,13 +8,18 @@ import type { Landing, Route } from '../../shared/api';
 
 /** The medal line (SPEC §5 near-miss copy). Every result states its distance to
  *  the next tier; a `none`/`dnf` run still earns a line. */
-export type ResultCardMedal =
+type ResultCardMedalCore =
   | { tier: 'gold'; sectorRecord: true }
   | { tier: 'gold'; sectorRecord?: false; gapSeconds: number; rivalCallsign?: string }
   | { tier: 'silver'; gapSeconds: number }
   | { tier: 'bronze'; gapSeconds: number }
   | { tier: 'none'; gapSeconds: number }
   | { tier: 'dnf'; lostAtPct: number; splitsSurvived: string };
+
+export type ResultCardMedal = ResultCardMedalCore & {
+  /** Physical hazard/wall close calls earned during this run. */
+  closeCalls?: number;
+};
 
 export type ResultCardData = {
   sectorCode: string;
@@ -47,20 +52,29 @@ const LANDING_TOKEN: Record<Landing, string> = {
 /** The medal / near-miss line (SPEC §5) — shared by the Result Card and the
  *  Debrief screen so both read verbatim. */
 export function formatMedalLine(medal: ResultCardMedal): string {
+  let line: string;
   switch (medal.tier) {
     case 'gold':
-      return medal.sectorRecord
+      line = medal.sectorRecord
         ? '🥇 GOLD — SECTOR RECORD'
         : `🥇 GOLD — ${secs(medal.gapSeconds)}s CLEAR OF ${medal.rivalCallsign ?? 'NOVA-6'}`;
+      break;
     case 'silver':
-      return `🥈 SILVER — ${secs(medal.gapSeconds)}s FROM GOLD`;
+      line = `🥈 SILVER — ${secs(medal.gapSeconds)}s FROM GOLD`;
+      break;
     case 'bronze':
-      return `🥉 BRONZE — ${secs(medal.gapSeconds)}s FROM SILVER`;
+      line = `🥉 BRONZE — ${secs(medal.gapSeconds)}s FROM SILVER`;
+      break;
     case 'none':
-      return `${secs(medal.gapSeconds)}s FROM BRONZE`;
+      line = `${secs(medal.gapSeconds)}s FROM BRONZE`;
+      break;
     case 'dnf':
-      return `SHIP LOST AT ${medal.lostAtPct}% — ${medal.splitsSurvived}`;
+      line = `SHIP LOST AT ${medal.lostAtPct}% — ${medal.splitsSurvived}`;
+      break;
   }
+  return medal.closeCalls && medal.closeCalls > 0
+    ? `${line} · CLOSE! ×${medal.closeCalls}`
+    : line;
 }
 
 /** Build the Result Card string — SPEC §4 exact format, max 5 lines:

@@ -123,6 +123,13 @@ describe('buildResultCard — medal / near-miss variants (SPEC §5)', () => {
       'SHIP LOST AT 63% — CP1 CP2'
     );
   });
+
+  test('physical close calls append to the canonical medal line', () => {
+    assert.equal(
+      medalOf({ tier: 'silver', gapSeconds: 0.12, closeCalls: 2 }),
+      '🥈 SILVER — 0.12s FROM GOLD · CLOSE! ×2'
+    );
+  });
 });
 
 describe('buildResultCard — emoji exactness', () => {

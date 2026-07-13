@@ -26,6 +26,10 @@ const CYAN = 0x00d4ff;
 const AMBER = 0xffb300;
 const NAVY = 0x0a0e1a;
 const RED = 0xff4757;
+const NEAR_MISS_HAZARD_CLEARANCE = 12;
+const NEAR_MISS_WALL_CLEARANCE = 8;
+const NEAR_MISS_WALL_RELEASE = 16;
+const NEAR_MISS_WALL_COOLDOWN = 1.25;
 
 type EndState = 'racing' | 'landing' | 'destroyed' | 'finished';
 type Spark = {
@@ -55,6 +59,10 @@ export class Game extends Phaser.Scene {
   private gatesHit = 0;
   private checkpointsRecorded = 0;
   private wallScrapes = 0;
+  private nearMisses = 0;
+  private nearMissedElements = new Set<FloatingElement>();
+  private wallNearMissArmed = false;
+  private wallNearMissCooldown = 0;
   private dnfPending = false;
   private ready = false;
   private dailyResponse: DailyResponse | null = null;
@@ -74,6 +82,7 @@ export class Game extends Phaser.Scene {
   private resultTime!: Phaser.GameObjects.Text;
   private retryButton!: Phaser.GameObjects.Text;
   private muteButton!: Phaser.GameObjects.Text;
+  private nearMissFlash!: Phaser.GameObjects.Text;
   private progressBar!: Phaser.GameObjects.Rectangle;
 
   private keys!: {
@@ -217,6 +226,7 @@ export class Game extends Phaser.Scene {
     );
     this.elapsed += dt;
     this.scrapeIFrames = Math.max(0, this.scrapeIFrames - dt);
+    this.wallNearMissCooldown = Math.max(0, this.wallNearMissCooldown - dt);
     this.boostTimer = Math.max(0, Math.min(BOOST_T, this.boostTimer - dt));
 
     const steer = this.steerInput();
@@ -368,6 +378,10 @@ export class Game extends Phaser.Scene {
     this.speedReadout = fixedText(133, 29, '070', 15, '#00D4FF');
     this.hullReadout = fixedText(245, 29, '◆ ◆ ◆', 15, '#00D4FF');
     this.statusReadout = fixedText(14, 78, 'HOLD LEFT / RIGHT TO BANK', 9, '#7E93B8');
+    this.nearMissFlash = fixedText(190, 126, 'CLOSE!', 22, '#FFB300')
+      .setOrigin(0.5)
+      .setStroke('#0A0E1A', 7)
+      .setVisible(false);
     this.muteButton = fixedText(355, 5, this.audioHooks.isMuted() ? '♪×' : '♪', 17, '#FFB300')
       .setOrigin(0.5, 0)
       .setPadding(10, 7)
@@ -464,8 +478,19 @@ export class Game extends Phaser.Scene {
     const center = geometry.center;
     const limit = geometry.halfWidth - this.trackBuilder.layout.shipRadius;
     const offset = this.ship.x - center;
-    if (Math.abs(offset) <= limit) return;
+    if (Math.abs(offset) <= limit) {
+      const clearance = limit - Math.abs(offset);
+      if (clearance <= NEAR_MISS_WALL_CLEARANCE && this.wallNearMissCooldown <= 0) {
+        this.wallNearMissArmed = true;
+      } else if (this.wallNearMissArmed && clearance >= NEAR_MISS_WALL_RELEASE) {
+        this.wallNearMissArmed = false;
+        this.wallNearMissCooldown = NEAR_MISS_WALL_COOLDOWN;
+        this.recordNearMiss();
+      }
+      return;
+    }
 
+    this.wallNearMissArmed = false;
     const side = Math.sign(offset) || 1;
     this.ship.x = center + side * limit;
     if (this.scrapeIFrames > 0) return;
@@ -603,10 +628,19 @@ export class Game extends Phaser.Scene {
       if (!available || element.consumed || element.placement.type === 'DRIFT_ICE') continue;
 
       const collisionRadius = element.placement.params.collisionRadius;
+      const contactDistance = this.trackBuilder.layout.shipRadius + collisionRadius;
+      const distance = Phaser.Math.Distance.Between(this.ship.x, this.ship.y, element.x, element.y);
       if (
-        Phaser.Math.Distance.Between(this.ship.x, this.ship.y, element.x, element.y) >
-        this.trackBuilder.layout.shipRadius + collisionRadius
+        element.placement.type === 'DEBRIS_DRIFT' &&
+        !this.nearMissedElements.has(element) &&
+        this.ship.y < element.y &&
+        distance > contactDistance &&
+        distance <= contactDistance + NEAR_MISS_HAZARD_CLEARANCE
       ) {
+        this.nearMissedElements.add(element);
+        this.recordNearMiss();
+      }
+      if (distance > contactDistance) {
         continue;
       }
 
@@ -651,6 +685,17 @@ export class Game extends Phaser.Scene {
     this.time.delayedCall(90, () => this.hullReadout.setColor('#00D4FF'));
 
     if (this.hull <= 0) this.destroyShip();
+  }
+
+  private recordNearMiss(): void {
+    this.nearMisses += 1;
+    this.audioHooks.play('nearMiss');
+    this.nearMissFlash.setText(`CLOSE!  ×${this.nearMisses}`).setVisible(true);
+    this.cameras.main.flash(45, 255, 179, 0, false);
+    const runId = this.runId;
+    this.time.delayedCall(360, () => {
+      if (runId === this.runId) this.nearMissFlash.setVisible(false);
+    });
   }
 
   private updateBoostGates(): void {
@@ -1057,6 +1102,7 @@ export class Game extends Phaser.Scene {
   }
 
   private medalForResult(result: SubmitRunResponse, dnf: boolean): ResultCardMedal {
+    const closeCalls = this.nearMisses > 0 ? { closeCalls: this.nearMisses } : {};
     if (dnf || !('rank' in result)) {
       const progress = Phaser.Math.Clamp(
         (this.trackBuilder.startY - this.ship.y) / this.trackBuilder.layout.trackLength,
@@ -1068,6 +1114,7 @@ export class Game extends Phaser.Scene {
         tier: 'dnf',
         lostAtPct: Math.round(progress * 100),
         splitsSurvived: splits.length > 0 ? splits.map((_, index) => `CP${index + 1}`).join(' ') : 'NO SPLITS',
+        ...closeCalls,
       };
     }
 
@@ -1077,21 +1124,25 @@ export class Game extends Phaser.Scene {
           tier: 'gold',
           sectorRecord: false,
           gapSeconds: Math.max(0, this.currentSector.medalTimes.gold - result.finalTime),
+          ...closeCalls,
         };
       case 'silver':
         return {
           tier: 'silver',
           gapSeconds: Math.max(0, result.finalTime - this.currentSector.medalTimes.gold),
+          ...closeCalls,
         };
       case 'bronze':
         return {
           tier: 'bronze',
           gapSeconds: Math.max(0, result.finalTime - this.currentSector.medalTimes.silver),
+          ...closeCalls,
         };
       default:
         return {
           tier: 'none',
           gapSeconds: Math.max(0, result.finalTime - this.currentSector.medalTimes.bronze),
+          ...closeCalls,
         };
     }
   }
@@ -1144,6 +1195,10 @@ export class Game extends Phaser.Scene {
     this.gatesHit = 0;
     this.checkpointsRecorded = 0;
     this.wallScrapes = 0;
+    this.nearMisses = 0;
+    this.nearMissedElements.clear();
+    this.wallNearMissArmed = false;
+    this.wallNearMissCooldown = 0;
     this.dnfPending = false;
     this.pendingSubmission = null;
     this.retryAction = () => this.resetRun();
@@ -1164,6 +1219,7 @@ export class Game extends Phaser.Scene {
     }
     this.wake.clear();
     this.speedFx.clear();
+    this.nearMissFlash.setVisible(false);
     this.tweens.killTweensOf(this.cameras.main);
     this.cameras.main.setZoom(1);
     for (const spark of this.sparks) {
