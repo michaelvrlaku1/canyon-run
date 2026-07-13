@@ -1,10 +1,10 @@
 import Phaser from 'phaser';
-import type { RunSubmission, SectorDef, SubmitRunResponse } from '../../shared/api';
+import type { DailyResponse, RunSubmission, SectorDef, SubmitRunResponse } from '../../shared/api';
 import { GAME, PHYSICS } from '../../shared/constants';
 import { AudioHooks } from '../game/audioHooks';
 import { authoredDailySector } from '../game/localTestSector';
 import { RunTelemetryRecorder } from '../game/runTelemetry';
-import { getDaily, submitRun } from '../net/api';
+import { submitRun } from '../net/api';
 import {
   TrackBuilder,
   type BoostGate,
@@ -51,7 +51,7 @@ export class Game extends Phaser.Scene {
   private wallScrapes = 0;
   private dnfPending = false;
   private ready = false;
-  private bootRequestInFlight = false;
+  private dailyResponse: DailyResponse | null = null;
   private currentSector!: SectorDef;
   private pendingSubmission: PendingSubmission | null = null;
   private runId = 0;
@@ -92,6 +92,11 @@ export class Game extends Phaser.Scene {
     super('Game');
   }
 
+  init(data: { daily?: DailyResponse }): void {
+    this.ready = false;
+    this.dailyResponse = data.daily ?? null;
+  }
+
   preload(): void {
     this.audioHooks.preload();
   }
@@ -100,24 +105,13 @@ export class Game extends Phaser.Scene {
     this.cameras.main.setBackgroundColor(NAVY);
     this.input.once('pointerdown', () => this.audioHooks.startMusic());
     this.input.keyboard?.once('keydown', () => this.audioHooks.startMusic());
-    void this.loadDailySector();
-  }
-
-  private async loadDailySector(): Promise<void> {
-    if (this.bootRequestInFlight || this.ready) return;
-    this.bootRequestInFlight = true;
-    this.showBootPanel('ESTABLISHING UPLINK', 'REQUESTING DAILY SECTOR');
-    const result = await getDaily();
-    this.bootRequestInFlight = false;
-
-    if (!result.ok) {
-      this.showBootPanel('UPLINK LOST', 'DAILY SECTOR UNAVAILABLE', 'RETRY', () => {
-        void this.loadDailySector();
+    if (!this.dailyResponse) {
+      this.showBootPanel('UPLINK LOST', 'DAILY SECTOR NOT LOADED', 'RETURN', () => {
+        this.scene.start('DailyEntry');
       });
       return;
     }
-
-    this.initializeGame(authoredDailySector(result.data.sectorDef));
+    this.initializeGame(authoredDailySector(this.dailyResponse.sectorDef));
   }
 
   private showBootPanel(
@@ -186,6 +180,7 @@ export class Game extends Phaser.Scene {
     this.cameras.main.startFollow(this.ship, true, 0.16, 0.16, 0, 115);
     this.ready = true;
     this.resetRun();
+    this.scene.launch('HowTo');
   }
 
   override update(_time: number, deltaMs: number): void {

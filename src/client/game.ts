@@ -1,5 +1,8 @@
 import Phaser from 'phaser';
 import { Game as RaceScene } from './scenes/Game';
+import { DailyEntry } from './scenes/DailyEntry';
+import { HowTo } from './ui/screens/HowTo';
+import { SectorBoard } from './ui/screens/SectorBoard';
 
 const config: Phaser.Types.Core.GameConfig = {
   type: Phaser.AUTO,
@@ -18,7 +21,7 @@ const config: Phaser.Types.Core.GameConfig = {
   input: {
     activePointers: 3,
   },
-  scene: [RaceScene],
+  scene: [DailyEntry, SectorBoard, RaceScene, HowTo],
 };
 
 new Phaser.Game(config);
