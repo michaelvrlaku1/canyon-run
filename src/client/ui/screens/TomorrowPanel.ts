@@ -20,14 +20,23 @@ export function renderTomorrowPanel(scene: Phaser.Scene, config: TomorrowConfig,
   add(mk(scene, 14, 0, tomorrowTease(config), 8, COLOR.muted).setWordWrapWidth(352));
 
   const widget = voteWidgetModel(config.voteState, config.votedFor);
+  if (widget.tallying) {
+    add(mk(scene, 14, 30, 'VOTE TELEMETRY TALLYING…', 10, COLOR.amber, 'bold'));
+    return container;
+  }
   add(
     mk(
       scene,
       14,
       22,
-      widget.locked ? `TOMORROW VOTE — LOCKED (${widget.totalVotes} CAST)` : 'TOMORROW VOTE — TAP TO DECIDE',
+      config.statusMessage ??
+        (widget.locked
+          ? `TOMORROW VOTE — LOCKED (${widget.totalVotes} CAST)`
+          : config.canVote
+            ? 'TOMORROW VOTE — TAP TO DECIDE'
+            : 'COMPLETE A RUN TO UNLOCK VOTE'),
       9,
-      widget.locked ? COLOR.muted : COLOR.amber,
+      widget.locked || !config.canVote ? COLOR.muted : COLOR.amber,
       'bold'
     )
   );
@@ -43,7 +52,7 @@ export function renderTomorrowPanel(scene: Phaser.Scene, config: TomorrowConfig,
       add(scene.add.rectangle(190, y + 8, 150, 6, 0x1b2740, 1).setOrigin(0, 0.5));
       add(scene.add.rectangle(190, y + 8, Math.max(1, 1.5 * option.percent), 6, option.selected ? 0x00d4ff : 0x7e93b8, 1).setOrigin(0, 0.5));
       add(mk(scene, 348, y, `${option.percent}%`, 11, color).setOrigin(1, 0));
-    } else {
+    } else if (config.canVote) {
       // Selectable button → onVote(id).
       add(
         mk(scene, 20, y, label, 13, COLOR.text, 'bold')
@@ -52,6 +61,8 @@ export function renderTomorrowPanel(scene: Phaser.Scene, config: TomorrowConfig,
           .setInteractive({ useHandCursor: true })
           .on('pointerdown', () => config.onVote(option.id))
       );
+    } else {
+      add(mk(scene, 20, y, label, 12, COLOR.dim));
     }
   });
 

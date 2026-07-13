@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import type { DailyResponse, LeaderboardResponse, Nemesis } from '../../shared/api';
-import { getDaily, getLeaderboard } from '../net/api';
+import { getDaily, getLeaderboard, vote } from '../net/api';
+import { MOCK_YESTERDAY } from '../ui/screens/fixtures';
 import type { SectorBoardConfig } from '../ui/screens/viewModels';
 
 type LiveBoards = {
@@ -26,14 +27,27 @@ function nemesisFromBestBoard(board: LeaderboardResponse): Nemesis | null {
 
 export class DailyEntry extends Phaser.Scene {
   private loading = false;
+  private voteInFlight = false;
+  private voteStatus: string | undefined;
+  private cachedDaily: DailyResponse | null = null;
   private statusObjects: Phaser.GameObjects.GameObject[] = [];
 
   constructor() {
     super('DailyEntry');
   }
 
+  init(data: { daily?: DailyResponse }): void {
+    this.cachedDaily = data.daily ?? null;
+    this.voteStatus = undefined;
+  }
+
   create(): void {
     this.cameras.main.setBackgroundColor(0x0a0e1a);
+    const boards = this.registry.get('liveBoards') as LiveBoards | undefined;
+    if (this.cachedDaily && boards) {
+      this.startSectorBoard(this.cachedDaily, boards);
+      return;
+    }
     void this.loadLiveBoard();
   }
 
@@ -76,9 +90,47 @@ export class DailyEntry extends Phaser.Scene {
       daily,
       board: boards.best,
       nemesis: nemesisFromBestBoard(boards.best),
-      onIgnition: () => this.scene.start('Game', { daily }),
+      onIgnition: () => this.game.scene.start('Game', { daily }),
+      tomorrow: {
+        // DailyResponse does not yet expose tomorrow's code or confirmed element.
+        sectorCode: '',
+        confirmedElement: '',
+        voteState: daily.voteState,
+        votedFor: daily.userDayState.votedFor,
+        canVote:
+          Boolean(daily.userDayState.firstTime) &&
+          !this.voteInFlight &&
+          this.voteStatus !== 'VOTE LOCKED',
+        ...(this.voteStatus ? { statusMessage: this.voteStatus } : {}),
+        onVote: (option) => void this.submitVote(daily, boards, option),
+      },
+      // Flagged mock: awaiting DailyResponse.yesterdayPodium.
+      yesterday: MOCK_YESTERDAY,
     };
-    this.scene.start('SectorBoard', config);
+    this.game.scene.start('SectorBoard', config);
+  }
+
+  private async submitVote(daily: DailyResponse, boards: LiveBoards, option: string): Promise<void> {
+    if (this.voteInFlight || daily.userDayState.votedFor || !daily.userDayState.firstTime) return;
+    this.voteInFlight = true;
+    this.voteStatus = 'TRANSMITTING VOTE…';
+    this.startSectorBoard(daily, boards);
+
+    const result = await vote({ option });
+    this.voteInFlight = false;
+    if (!result.ok) {
+      this.voteStatus = result.retryable ? 'VOTE UPLINK LOST — RETRY' : 'VOTE LOCKED';
+      this.startSectorBoard(daily, boards);
+      return;
+    }
+
+    this.voteStatus = undefined;
+    this.cachedDaily = {
+      ...daily,
+      voteState: result.data.tally,
+      userDayState: { ...daily.userDayState, votedFor: option },
+    };
+    this.startSectorBoard(this.cachedDaily, boards);
   }
 
   private renderStatus(label: string, detail: string, retry = false): void {

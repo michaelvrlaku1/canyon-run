@@ -35,6 +35,7 @@ export type DebriefConfig = {
   onShare: () => void;
   onExportGhost?: () => void;
   onRouteReport?: () => void;
+  onSectorBoard?: () => void;
 };
 
 /** First-run control-hint overlay (SPEC §9 S3 control hints). */

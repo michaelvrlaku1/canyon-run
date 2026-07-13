@@ -35,6 +35,8 @@ export type TomorrowConfig = {
   voteState: Record<string, string>;
   /** userDayState.votedFor — locks the widget when present. */
   votedFor?: string;
+  canVote?: boolean;
+  statusMessage?: string;
   onVote: (option: string) => void;
 };
 
@@ -58,8 +60,14 @@ export type YesterdayConfig = {
 
 /** `TOMORROW — SECTOR 4K: ██████████ · CONFIRMED: DRIFT ICE · VOTE DECIDING: ❄ vs ⚫` */
 export function tomorrowTease(config: Pick<TomorrowConfig, 'sectorCode' | 'confirmedElement' | 'voteState'>): string {
+  if (!config.voteState.optionA || !config.voteState.optionB) {
+    return 'TOMORROW — TALLYING…';
+  }
   const a = elementDisplay(config.voteState.optionA ?? '');
   const b = elementDisplay(config.voteState.optionB ?? '');
+  if (!config.sectorCode || !config.confirmedElement) {
+    return `TOMORROW — ██████████ · VOTE DECIDING: ${a.icon} vs ${b.icon}`;
+  }
   const confirmed = elementDisplay(config.confirmedElement).label;
   return `TOMORROW — SECTOR ${config.sectorCode}: ██████████ · CONFIRMED: ${confirmed} · VOTE DECIDING: ${a.icon} vs ${b.icon}`;
 }
@@ -80,6 +88,7 @@ export type VoteWidget = {
   /** True once the player has voted — the widget shows the tally, read-only. */
   locked: boolean;
   totalVotes: number;
+  tallying: boolean;
 };
 
 export function voteWidgetModel(voteState: Record<string, string>, votedFor?: string): VoteWidget {
@@ -95,9 +104,13 @@ export function voteWidgetModel(voteState: Record<string, string>, votedFor?: st
     const display = elementDisplay(id);
     return { id, icon: display.icon, label: display.label, count: votes, percent: percent(votes), selected: votedFor === id };
   };
+  const optionIds = [voteState.optionA, voteState.optionB].filter(
+    (id): id is string => typeof id === 'string' && id.length > 0,
+  );
   return {
-    options: [option(voteState.optionA ?? '', countA), option(voteState.optionB ?? '', countB)],
+    options: optionIds.map((id, index) => option(id, index === 0 ? countA : countB)),
     locked: Boolean(votedFor),
     totalVotes: total,
+    tallying: optionIds.length !== 2,
   };
 }

@@ -47,6 +47,10 @@ export class Debrief extends Phaser.Scene {
     }
     if (this.config.onRouteReport) {
       this.button(190, sy, 'ROUTE REPORT', COLOR.text, '#1B2740', this.config.onRouteReport).setOrigin(0.5);
+      sy += 48;
+    }
+    if (this.config.onSectorBoard) {
+      this.button(190, sy, 'TOMORROW VOTE', COLOR.amber, '#1B2740', this.config.onSectorBoard).setOrigin(0.5);
     }
 
     // RETRY (primary, thumb-zone bottom-right) + SHARE.

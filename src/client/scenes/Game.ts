@@ -757,6 +757,15 @@ export class Game extends Phaser.Scene {
       }
       return;
     }
+    if (this.dailyResponse && 'rank' in result.data) {
+      this.dailyResponse = {
+        ...this.dailyResponse,
+        userDayState: {
+          ...this.dailyResponse.userDayState,
+          firstTime: this.dailyResponse.userDayState.firstTime || String(result.data.finalTime),
+        },
+      };
+    }
     this.showDebrief(result.data, Boolean(submission.rawMetrics.dnf));
   }
 
@@ -820,6 +829,15 @@ export class Game extends Phaser.Scene {
       onExportGhost: () => void this.exportGhostCard(buildCard),
       ...('routeReport' in result
         ? { onRouteReport: () => void shareResultCard(this.formatRouteReport(result)) }
+        : {}),
+      ...(this.dailyResponse
+        ? {
+            onSectorBoard: () => {
+              this.debriefOpen = false;
+              this.scene.stop('Debrief');
+              this.scene.start('DailyEntry', { daily: this.dailyResponse });
+            },
+          }
         : {}),
     });
     this.scene.bringToTop('Debrief');

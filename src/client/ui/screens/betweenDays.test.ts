@@ -56,4 +56,14 @@ describe('voteWidgetModel (SPEC §6.4)', () => {
     assert.equal(widget.options[0]?.percent, 0);
     assert.equal(widget.options[1]?.percent, 0);
   });
+
+  test('treats empty brand-new-day options as tallying', () => {
+    const widget = voteWidgetModel({});
+    assert.equal(widget.tallying, true);
+    assert.deepEqual(widget.options, []);
+    assert.equal(
+      tomorrowTease({ sectorCode: '', confirmedElement: '', voteState: {} }),
+      'TOMORROW — TALLYING…',
+    );
+  });
 });
