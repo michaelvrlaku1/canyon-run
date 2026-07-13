@@ -47,6 +47,28 @@ type DiamondFork = {
   seal: Phaser.GameObjects.Graphics;
   choice: BranchChoice | null;
 };
+type FloatingElementType = 'DEBRIS_DRIFT' | 'DRIFT_ICE' | 'HULL_REPAIR';
+type FloatingElementPlacement = {
+  type: FloatingElementType;
+  progress: number;
+  lane: number;
+  params: {
+    amplitude?: number;
+    phase?: number;
+    length?: number;
+    width?: number;
+    forkIndex?: number;
+    branch?: BranchChoice;
+  };
+};
+type FloatingElement = {
+  placement: FloatingElementPlacement;
+  visual: Phaser.GameObjects.Graphics;
+  baseX: number;
+  x: number;
+  y: number;
+  consumed: boolean;
+};
 
 const BOOST_GATE_LAYOUT = [
   { progress: 900, offset: 0 },
@@ -84,6 +106,21 @@ const DIAMOND_TEMPLATES: readonly DiamondTemplate[] = [
   },
 ];
 
+const FLOATING_ELEMENT_PLACEMENTS: readonly FloatingElementPlacement[] = [
+  { type: 'DEBRIS_DRIFT', progress: 650, lane: -0.35, params: { amplitude: 18, phase: 0.4 } },
+  { type: 'DEBRIS_DRIFT', progress: 2300, lane: 0.42, params: { amplitude: 22, phase: 2.1 } },
+  { type: 'DRIFT_ICE', progress: 2800, lane: 0.38, params: { length: 190, width: 76 } },
+  {
+    type: 'DEBRIS_DRIFT',
+    progress: 3900,
+    lane: 0.15,
+    params: { amplitude: 14, phase: 4.2, forkIndex: 1, branch: 'L' },
+  },
+  { type: 'DEBRIS_DRIFT', progress: 4550, lane: -0.4, params: { amplitude: 20, phase: 5.5 } },
+  { type: 'HULL_REPAIR', progress: 2580, lane: -0.72, params: {} },
+  { type: 'HULL_REPAIR', progress: 4860, lane: 0.58, params: {} },
+] as const;
+
 /** Day 1 feel track: deliberately fixed, hand-shaped, and free of generated content. */
 export class Game extends Phaser.Scene {
   private track!: Phaser.GameObjects.Graphics;
@@ -93,6 +130,7 @@ export class Game extends Phaser.Scene {
   private boostGates: BoostGate[] = [];
   private diamondForks: DiamondFork[] = [];
   private routeChoices: BranchChoice[] = [];
+  private floatingElements: FloatingElement[] = [];
 
   private raceClock!: Phaser.GameObjects.Text;
   private speedReadout!: Phaser.GameObjects.Text;
@@ -130,6 +168,7 @@ export class Game extends Phaser.Scene {
     this.drawTrack();
     this.createDiamondForks();
     this.createBoostGates();
+    this.createFloatingElements();
     this.createWake();
     this.createSparkPool();
     this.createShip();
@@ -169,7 +208,7 @@ export class Game extends Phaser.Scene {
 
     // Grip rotates velocity toward the nose without adding drag, preserving drift energy.
     if (speed > 0) {
-      const grip = Math.min(1, GRIP * dt);
+      const grip = Math.min(1, this.currentGrip() * dt);
       this.vx = Phaser.Math.Linear(this.vx, fx * speed, grip);
       this.vy = Phaser.Math.Linear(this.vy, fy * speed, grip);
       const alignedSpeed = Math.hypot(this.vx, this.vy);
@@ -185,6 +224,7 @@ export class Game extends Phaser.Scene {
 
     this.updateForkCommitment();
     this.resolveWallContact();
+    this.updateFloatingElements();
     this.updateBoostGates();
     this.drawWake();
     this.updateHud();
@@ -398,6 +438,112 @@ export class Game extends Phaser.Scene {
     });
   }
 
+  private createFloatingElements(): void {
+    this.floatingElements = FLOATING_ELEMENT_PLACEMENTS.map((placement) => {
+      const position = this.floatingElementPosition(placement);
+      const visual = this.add.graphics({ x: position.x, y: position.y }).setDepth(3);
+
+      if (placement.type === 'DEBRIS_DRIFT') {
+        visual.fillStyle(RED, 0.22).fillCircle(0, 0, 18);
+        visual.fillStyle(0x341721, 1).fillPoints(
+          [
+            new Phaser.Math.Vector2(-12, -8),
+            new Phaser.Math.Vector2(-3, -14),
+            new Phaser.Math.Vector2(11, -9),
+            new Phaser.Math.Vector2(14, 4),
+            new Phaser.Math.Vector2(5, 13),
+            new Phaser.Math.Vector2(-10, 10),
+            new Phaser.Math.Vector2(-15, 1),
+          ],
+          true,
+        );
+        visual.lineStyle(3, RED, 0.95).strokeCircle(0, 0, 13);
+        visual.fillStyle(AMBER, 0.8).fillCircle(-4, -3, 2);
+      } else if (placement.type === 'DRIFT_ICE') {
+        const width = placement.params.width ?? 76;
+        const length = placement.params.length ?? 190;
+        visual.fillStyle(CYAN, 0.08).fillRoundedRect(-width / 2, -length / 2, width, length, 12);
+        visual.lineStyle(2, CYAN, 0.62).strokeRoundedRect(
+          -width / 2,
+          -length / 2,
+          width,
+          length,
+          12,
+        );
+        for (let y = -length / 2 + 22; y < length / 2; y += 34) {
+          visual.lineStyle(2, 0x8be9ff, 0.35).lineBetween(-width / 2 + 9, y + 10, width / 2 - 9, y - 10);
+        }
+      } else {
+        visual.fillStyle(AMBER, 0.18).fillCircle(0, 0, 21);
+        visual.fillStyle(NAVY, 1).fillPoints(
+          [
+            new Phaser.Math.Vector2(0, -15),
+            new Phaser.Math.Vector2(15, 0),
+            new Phaser.Math.Vector2(0, 15),
+            new Phaser.Math.Vector2(-15, 0),
+          ],
+          true,
+        );
+        visual.lineStyle(3, AMBER, 1).strokePoints(
+          [
+            new Phaser.Math.Vector2(0, -15),
+            new Phaser.Math.Vector2(15, 0),
+            new Phaser.Math.Vector2(0, 15),
+            new Phaser.Math.Vector2(-15, 0),
+          ],
+          true,
+        );
+        visual.fillStyle(0xe8f1ff, 1).fillRect(-3, -9, 6, 18).fillRect(-9, -3, 18, 6);
+      }
+
+      return {
+        placement,
+        visual,
+        baseX: position.x,
+        x: position.x,
+        y: position.y,
+        consumed: false,
+      };
+    });
+  }
+
+  private floatingElementPosition(placement: FloatingElementPlacement): { x: number; y: number } {
+    const forkIndex = placement.params.forkIndex;
+    const branch = placement.params.branch;
+    const geometry =
+      forkIndex !== undefined && branch
+        ? this.diamondGeometryAt(DIAMOND_TEMPLATES[forkIndex], branch, placement.progress)
+        : { center: this.centerAt(placement.progress), halfWidth: this.halfWidthAt(placement.progress) };
+
+    return {
+      x: geometry.center + placement.lane * Math.max(0, geometry.halfWidth - 20),
+      y: START_Y - placement.progress,
+    };
+  }
+
+  private floatingElementAvailable(element: FloatingElement): boolean {
+    const forkIndex = element.placement.params.forkIndex;
+    const branch = element.placement.params.branch;
+    if (forkIndex === undefined || !branch) return true;
+    const choice = this.diamondForks[forkIndex].choice;
+    return choice === null || choice === branch;
+  }
+
+  private currentGrip(): number {
+    for (const element of this.floatingElements) {
+      if (element.placement.type !== 'DRIFT_ICE' || !this.floatingElementAvailable(element)) continue;
+      const width = element.placement.params.width ?? 76;
+      const length = element.placement.params.length ?? 190;
+      if (
+        Math.abs(this.ship.x - element.x) <= width / 2 &&
+        Math.abs(this.ship.y - element.y) <= length / 2
+      ) {
+        return 1.4;
+      }
+    }
+    return GRIP;
+  }
+
   private createShip(): void {
     this.ship = this.add.graphics().setDepth(4);
     this.ship.fillStyle(CYAN, 1);
@@ -563,7 +709,11 @@ export class Game extends Phaser.Scene {
       spark.life = Phaser.Math.FloatBetween(0.18, 0.42);
       spark.vx = -side * Phaser.Math.Between(35, 120) + Phaser.Math.Between(-20, 20);
       spark.vy = Phaser.Math.Between(-80, 80);
-      spark.dot.setPosition(this.ship.x + side * 10, this.ship.y).setAlpha(1).setVisible(true);
+      spark.dot
+        .setFillStyle(AMBER)
+        .setPosition(this.ship.x + side * 10, this.ship.y)
+        .setAlpha(1)
+        .setVisible(true);
       activated += 1;
       if (activated === 12) break;
     }
@@ -578,10 +728,87 @@ export class Game extends Phaser.Scene {
       spark.life = Phaser.Math.FloatBetween(0.2, 0.48);
       spark.vx = Math.cos(angle) * speed;
       spark.vy = Math.sin(angle) * speed;
-      spark.dot.setPosition(x, y).setAlpha(1).setVisible(true);
+      spark.dot.setFillStyle(AMBER).setPosition(x, y).setAlpha(1).setVisible(true);
       activated += 1;
       if (activated === 20) break;
     }
+  }
+
+  private spawnRepairBurst(x: number, y: number): void {
+    let activated = 0;
+    for (const spark of this.sparks) {
+      if (spark.life > 0) continue;
+      const angle = Phaser.Math.FloatBetween(0, Math.PI * 2);
+      const speed = Phaser.Math.Between(55, 145);
+      spark.life = Phaser.Math.FloatBetween(0.25, 0.5);
+      spark.vx = Math.cos(angle) * speed;
+      spark.vy = Math.sin(angle) * speed;
+      spark.dot.setFillStyle(AMBER).setPosition(x, y).setAlpha(1).setVisible(true);
+      activated += 1;
+      if (activated === 16) break;
+    }
+  }
+
+  private updateFloatingElements(): void {
+    if (this.state !== 'racing') return;
+
+    for (const element of this.floatingElements) {
+      if (element.placement.type === 'DEBRIS_DRIFT') {
+        const amplitude = element.placement.params.amplitude ?? 0;
+        const phase = element.placement.params.phase ?? 0;
+        element.x = element.baseX + Math.sin(this.elapsed * 0.9 + phase) * amplitude;
+        element.visual.setX(element.x).setRotation(Math.sin(this.elapsed * 0.55 + phase) * 0.3);
+      } else if (element.placement.type === 'HULL_REPAIR') {
+        element.visual.setScale(0.96 + Math.sin(this.elapsed * 5) * 0.08);
+      }
+
+      const available = this.floatingElementAvailable(element);
+      element.visual.setVisible(available && !element.consumed);
+      if (!available || element.consumed || element.placement.type === 'DRIFT_ICE') continue;
+
+      const collisionRadius = element.placement.type === 'HULL_REPAIR' ? 17 : 13;
+      if (Phaser.Math.Distance.Between(this.ship.x, this.ship.y, element.x, element.y) > SHIP_RADIUS + collisionRadius) {
+        continue;
+      }
+
+      if (element.placement.type === 'DEBRIS_DRIFT') {
+        if (this.scrapeIFrames > 0) continue;
+        element.consumed = true;
+        element.visual.setVisible(false);
+        this.applyFloatingHazardImpact(element.x);
+      } else {
+        element.consumed = true;
+        element.visual.setVisible(false);
+        this.hull = Math.min(HULL, this.hull + 1);
+        this.spawnRepairBurst(element.x, element.y);
+        this.cameras.main.flash(90, 255, 179, 0, false);
+        this.hullReadout.setColor('#FFFFFF');
+        this.statusReadout.setText('HULL RESTORED');
+        this.time.delayedCall(420, () => {
+          if (this.state === 'racing') {
+            this.hullReadout.setColor('#00D4FF');
+            this.statusReadout.setText('HOLD LEFT / RIGHT TO BANK');
+          }
+        });
+      }
+    }
+  }
+
+  private applyFloatingHazardImpact(sourceX: number): void {
+    if (this.scrapeIFrames > 0) return;
+
+    const side = Math.sign(this.ship.x - sourceX) || 1;
+    this.vx *= 0.6;
+    this.vy *= 0.6;
+    this.vx += side * 28;
+    this.hull -= 1;
+    this.scrapeIFrames = PHYSICS.SCRAPE_IFRAMES;
+    this.spawnSparks(-side);
+    this.cameras.main.shake(110, 0.006);
+    this.hullReadout.setColor('#FFFFFF');
+    this.time.delayedCall(90, () => this.hullReadout.setColor('#00D4FF'));
+
+    if (this.hull <= 0) this.destroyShip();
   }
 
   private updateBoostGates(): void {
@@ -708,6 +935,11 @@ export class Game extends Phaser.Scene {
       fork.branches.L.setVisible(true);
       fork.branches.R.setVisible(true);
       fork.seal.setVisible(false);
+    }
+    for (const element of this.floatingElements) {
+      element.consumed = false;
+      element.x = element.baseX;
+      element.visual.setPosition(element.baseX, element.y).setRotation(0).setScale(1).setVisible(true);
     }
 
     this.cameras.main.stopFollow();
