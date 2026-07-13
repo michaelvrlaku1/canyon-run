@@ -1,52 +1,19 @@
-export type Landing = 'stick' | 'crash' | 'skip';
-export type Route = 'L-L' | 'L-R' | 'R-L' | 'R-R';
-export type TelemetryPoint = [t: number, x: number, d: number];
+// src/server/game/types.ts — server-internal game types.
+// The API-surface model types now live in the shared contract; they are
+// re-exported here so existing server imports (`from './types'`) keep working.
+import type { Ghost } from '../../shared/api';
 
-export type RunSubmission = {
-  telemetry: TelemetryPoint[];
-  route: Route;
-  landing: Landing;
-  rawMetrics: {
-    rawTime: number;
-    gatesHit: number;
-    gatesOnChosenRoute: number;
-    hullRemaining: number;
-    hullMax: number;
-    dnf?: boolean;
-  };
-};
+export type {
+  Ghost,
+  Landing,
+  Route,
+  RouteDefinition,
+  RunSubmission,
+  SectorDef,
+  TelemetryPoint,
+} from '../../shared/api';
 
-export type RouteDefinition = {
-  pathLength: number;
-  parTime: number;
-  gates: number;
-  gatePositions: Array<[x: number, d: number]>;
-  halfWidth: number;
-  danger: number;
-  centerline: Array<[x: number, d: number]>;
-};
-
-export type SectorDef = {
-  date: string;
-  seed: number;
-  code: string;
-  name: string;
-  elements: string[];
-  voteOptions: [string, string];
-  routes: Record<Route, RouteDefinition>;
-  medalTimes: { gold: number; silver: number; bronze: number };
-  oneHullSunday: boolean;
-  mirrorMonday: boolean;
-};
-
-export type Ghost = {
-  telemetry: TelemetryPoint[] | string;
-  finalTime: number;
-  route: Route;
-  landing: Landing;
-  callsign: string;
-  date: string;
-};
+// Server-internal types (not part of the client contract) stay here.
 
 export type SquadronEntry = Ghost & {
   id: string;
