@@ -239,3 +239,10 @@ Engine hum pitch-tracks speed · bank tick · scrape sparks + 2px shake + hull f
 
 ## 12. Compliance & Anti-Slop Guards
 No external links/URLs. No AI/Reddit-meta references in copy. In-universe military-academy voice everywhere. Bundled font, custom icon/splash, no placeholder text, no default debug rendering. Single Roblox hint in Registry input only. Content rating: Everyone. Devvit Rules compliant; data collected = one voluntarily entered callsign string.
+
+## §7 AMENDMENT (approved 2026-07-13) — Devvit Redis 0.13.7 reality
+Devvit Redis exposes no native SET or LIST commands. Approved adaptations
+(behavior + key names preserved, data type changed):
+- user:{userId}:ghostbeats -> HASH (was SET). Claimed codes stored as fields.
+- registry:firstwave -> ordered JSON STRING (was LIST). Append-ordered entries.
+These are the canonical types going forward. Not a violation.

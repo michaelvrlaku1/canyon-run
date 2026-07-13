@@ -41,7 +41,7 @@ export const CODE_LETTERS = "ABCDEFGHJKLMNPRSTVWXZ"; // no ambiguous I/O/Q/U/Y
  * via seeded shuffle of ROUTE_NAMES, consumed in order per diamond.
  */
 export function pickSectorName(dayNumber: number, seededOffset: number): string {
-  return SECTOR_NAMES[(dayNumber * 7 + seededOffset) % SECTOR_NAMES.length];
+  return SECTOR_NAMES[(dayNumber * 7 + seededOffset) % SECTOR_NAMES.length]!;
 }
 
 export function pickSectorCode(rand: () => number): string {
