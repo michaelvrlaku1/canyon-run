@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import type { DailyResponse, RunSubmission, SectorDef, SubmitRunResponse } from '../../shared/api';
 import { GAME, PHYSICS } from '../../shared/constants';
-import { AudioHooks } from '../game/audioHooks';
+import { sessionAudio } from '../game/audioHooks';
 import { authoredDailySector } from '../game/localTestSector';
 import { RunTelemetryRecorder } from '../game/runTelemetry';
 import { exportGhost, submitRun } from '../net/api';
@@ -49,7 +49,7 @@ export class Game extends Phaser.Scene {
   private diamondForks: DiamondFork[] = [];
   private routeChoices: BranchChoice[] = [];
   private floatingElements: FloatingElement[] = [];
-  private audioHooks = new AudioHooks();
+  private audioHooks = sessionAudio;
   private runTelemetry = new RunTelemetryRecorder();
   private gatesHit = 0;
   private checkpointsRecorded = 0;

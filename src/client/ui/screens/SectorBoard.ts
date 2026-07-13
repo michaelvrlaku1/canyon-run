@@ -3,6 +3,7 @@
 // Phantom Squadron interleaved and marked, a nemesis chip, and an IGNITION
 // button. Rendered from mock fixtures; every button takes an injected callback.
 import Phaser from 'phaser';
+import { sessionAudio } from '../../game/audioHooks';
 import { COLOR, FONT, VIEW } from './theme';
 import { renderTomorrowPanel } from './TomorrowPanel';
 import { renderYesterdayPanel } from './YesterdayPanel';
@@ -34,6 +35,8 @@ export class SectorBoard extends Phaser.Scene {
   create(): void {
     const { daily, board, nemesis } = this.config;
     this.cameras.main.setBackgroundColor(COLOR.navy);
+    this.input.once('pointerdown', () => sessionAudio.startMusic());
+    this.input.keyboard?.once('keydown', () => sessionAudio.startMusic());
 
     // Sector plate.
     this.text(14, 20, sectorHeader(daily.sectorDef.code, daily.sectorDef.name), 20, COLOR.cyan, 'bold');

@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import type { DailyResponse, LeaderboardResponse, Nemesis } from '../../shared/api';
+import { sessionAudio } from '../game/audioHooks';
 import { getDaily, getLeaderboard, vote } from '../net/api';
 import { MOCK_YESTERDAY } from '../ui/screens/fixtures';
 import type { SectorBoardConfig } from '../ui/screens/viewModels';
@@ -41,8 +42,14 @@ export class DailyEntry extends Phaser.Scene {
     this.voteStatus = undefined;
   }
 
+  preload(): void {
+    sessionAudio.preload();
+  }
+
   create(): void {
     this.cameras.main.setBackgroundColor(0x0a0e1a);
+    this.input.once('pointerdown', () => sessionAudio.startMusic());
+    this.input.keyboard?.once('keydown', () => sessionAudio.startMusic());
     const boards = this.registry.get('liveBoards') as LiveBoards | undefined;
     if (this.cachedDaily && boards) {
       this.startSectorBoard(this.cachedDaily, boards);
@@ -90,7 +97,10 @@ export class DailyEntry extends Phaser.Scene {
       daily,
       board: boards.best,
       nemesis: nemesisFromBestBoard(boards.best),
-      onIgnition: () => this.game.scene.start('Game', { daily }),
+      onIgnition: () => {
+        sessionAudio.startMusic();
+        this.game.scene.start('Game', { daily });
+      },
       tomorrow: {
         // DailyResponse does not yet expose tomorrow's code or confirmed element.
         sectorCode: '',

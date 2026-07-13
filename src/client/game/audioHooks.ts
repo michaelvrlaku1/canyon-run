@@ -24,6 +24,7 @@ export class AudioHooks {
 
   preload(): void {
     for (const sound of Object.keys(FILE_NAMES) as GameSound[]) {
+      if (this.sounds.has(sound)) continue;
       const suffix = `/assets/audio/${FILE_NAMES[sound]}`;
       const url = Object.entries(discoveredAudio).find(([path]) => path.endsWith(suffix))?.[1];
       if (!url) continue;
@@ -48,10 +49,12 @@ export class AudioHooks {
 
   startMusic(): void {
     if (this.musicStartRequested) return;
-    this.musicStartRequested = true;
     const music = this.sounds.get('music');
     if (!music) return;
-    void music.play().catch(() => undefined);
+    this.musicStartRequested = true;
+    void music.play().catch(() => {
+      this.musicStartRequested = false;
+    });
   }
 
   toggleMuted(): boolean {
@@ -64,3 +67,6 @@ export class AudioHooks {
     return this.muted;
   }
 }
+
+/** One audio session shared by entry, race, debrief, mute, and instant retry. */
+export const sessionAudio = new AudioHooks();
