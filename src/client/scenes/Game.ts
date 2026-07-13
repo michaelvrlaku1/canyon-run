@@ -92,6 +92,7 @@ export class Game extends Phaser.Scene {
   private elapsed = 0;
   private scrapeIFrames = 0;
   private boostTimer = 0;
+  private onDriftIce = false;
   private landingElapsed = 0;
   private landingSettledTime = 0;
   private landingOutcome: Landing = 'skip';
@@ -165,7 +166,10 @@ export class Game extends Phaser.Scene {
         })
         .setOrigin(0.5)
         .setInteractive({ useHandCursor: true });
-      button.on('pointerdown', action);
+      button.on('pointerdown', () => {
+        this.audioHooks.play('uiTap');
+        action();
+      });
       children.push(button);
     }
     this.bootOverlay = this.add.container(0, 0, children).setDepth(100).setScrollFactor(0);
@@ -234,7 +238,11 @@ export class Game extends Phaser.Scene {
 
     // Grip rotates velocity toward the nose without adding drag, preserving drift energy.
     if (speed > 0) {
-      const grip = Math.min(1, this.currentGrip() * dt);
+      const currentGrip = this.currentGrip();
+      const onDriftIce = currentGrip !== GRIP;
+      if (onDriftIce && !this.onDriftIce) this.audioHooks.play('ice');
+      this.onDriftIce = onDriftIce;
+      const grip = Math.min(1, currentGrip * dt);
       this.vx = Phaser.Math.Linear(this.vx, fx * speed, grip);
       this.vy = Phaser.Math.Linear(this.vy, fy * speed, grip);
       const alignedSpeed = Math.hypot(this.vx, this.vy);
@@ -365,6 +373,7 @@ export class Game extends Phaser.Scene {
       .setPadding(10, 7)
       .setInteractive({ useHandCursor: true });
     this.muteButton.on('pointerdown', () => {
+      if (!this.audioHooks.isMuted()) this.audioHooks.play('uiTap');
       this.muteButton.setText(this.audioHooks.toggleMuted() ? '♪×' : '♪');
     });
 
@@ -390,8 +399,12 @@ export class Game extends Phaser.Scene {
       .setVisible(false)
       .setInteractive({ useHandCursor: true });
 
-    this.retryButton.on('pointerdown', () => this.attemptRetry());
+    this.retryButton.on('pointerdown', () => {
+      this.audioHooks.play('uiTap');
+      this.attemptRetry();
+    });
     this.stamp.on('pointerdown', () => {
+      this.audioHooks.play('uiTap');
       const now = this.time.now;
       if (now - this.lastStampTap <= 350) this.attemptRetry();
       this.lastStampTap = now;
@@ -493,6 +506,7 @@ export class Game extends Phaser.Scene {
     fork.choice = choice;
     this.routeChoices[forkIndex] = submittedChoice;
     this.runTelemetry.recordRoute(forkIndex, submittedChoice);
+    this.audioHooks.play('forkCommit');
     fork.branches[other].setVisible(false);
     fork.seal
       .setPosition(
@@ -605,6 +619,7 @@ export class Game extends Phaser.Scene {
         element.consumed = true;
         element.visual.setVisible(false);
         this.hull = Math.min(this.hullMax, this.hull + 1);
+        this.audioHooks.play('repair');
         this.spawnRepairBurst(element.x, element.y);
         this.cameras.main.flash(90, 255, 179, 0, false);
         this.hullReadout.setColor('#FFFFFF');
@@ -767,6 +782,7 @@ export class Game extends Phaser.Scene {
     this.vy = 0;
     this.ship.setVisible(false);
     this.wake.clear();
+    this.audioHooks.play('crash');
     this.dnfPending = true;
   }
 
@@ -881,11 +897,13 @@ export class Game extends Phaser.Scene {
     this.vx = 0;
     this.vy = 0;
     if (outcome === 'stick') {
+      this.audioHooks.play('landStick');
       this.statusReadout.setText('PERFECT LANDING  //  −2.50s');
       this.cameras.main.flash(120, 0, 212, 255, false);
       this.spawnLandingBurst(this.ship.x, this.ship.y);
       this.punchCamera(1.025, 260);
     } else if (outcome === 'crash') {
+      this.audioHooks.play('crash');
       this.statusReadout.setText('HARD CONTACT  //  +3.00s');
       this.cameras.main.shake(140, 0.008);
       this.cameras.main.flash(100, 255, 71, 87, false);
@@ -1118,6 +1136,7 @@ export class Game extends Phaser.Scene {
     this.vy = -70;
     this.scrapeIFrames = 0;
     this.boostTimer = 0;
+    this.onDriftIce = false;
     this.landingElapsed = 0;
     this.landingSettledTime = 0;
     this.landingOutcome = 'skip';

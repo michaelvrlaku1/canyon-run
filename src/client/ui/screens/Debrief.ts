@@ -3,6 +3,7 @@
 // copy, plus RETRY (primary) and SHARE. SPEC's EXPORT GHOST and ROUTE REPORT are
 // offered as optional secondary actions. Rendered from mock fixtures.
 import Phaser from 'phaser';
+import { sessionAudio } from '../../game/audioHooks';
 import { formatMedalLine } from '../resultCard';
 import { COLOR, FONT, VIEW } from './theme';
 import { nemesisLine, runLabel, type DebriefConfig } from './viewModels';
@@ -79,6 +80,9 @@ export class Debrief extends Phaser.Scene {
       .setPadding(18, 12)
       .setBackgroundColor(bg)
       .setInteractive({ useHandCursor: true })
-      .on('pointerdown', onClick);
+      .on('pointerdown', () => {
+        sessionAudio.play('uiTap');
+        onClick();
+      });
   }
 }

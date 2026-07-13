@@ -1,6 +1,18 @@
 /// <reference types="vite/client" />
 
-export type EffectSound = 'boost' | 'scrape' | 'finish';
+export type EffectSound =
+  | 'boost'
+  | 'scrape'
+  | 'crash'
+  | 'repair'
+  | 'finish'
+  | 'landStick'
+  | 'gatePass'
+  | 'forkCommit'
+  | 'ice'
+  | 'uiTap'
+  | 'nemesisDown'
+  | 'nearMiss';
 type GameSound = EffectSound | 'music';
 
 const discoveredAudio = import.meta.glob('/assets/audio/*.mp3', {
@@ -12,8 +24,33 @@ const discoveredAudio = import.meta.glob('/assets/audio/*.mp3', {
 const FILE_NAMES: Record<GameSound, string> = {
   boost: 'boost.mp3',
   scrape: 'scrape.mp3',
+  crash: 'crash.mp3',
+  repair: 'repair.mp3',
   finish: 'finish.mp3',
+  landStick: 'land_stick.mp3',
+  gatePass: 'gate_pass.mp3',
+  forkCommit: 'fork_commit.mp3',
+  ice: 'ice.mp3',
+  uiTap: 'ui_tap.mp3',
+  nemesisDown: 'nemesis_down.mp3',
+  nearMiss: 'near_miss.mp3',
   music: 'music.mp3',
+};
+
+const VOLUMES: Record<GameSound, number> = {
+  music: 0.15,
+  uiTap: 0.18,
+  ice: 0.2,
+  repair: 0.22,
+  forkCommit: 0.22,
+  gatePass: 0.24,
+  nearMiss: 0.24,
+  boost: 0.26,
+  scrape: 0.26,
+  finish: 0.28,
+  landStick: 0.28,
+  nemesisDown: 0.28,
+  crash: 0.3,
 };
 
 /** Optional session audio: absent or unplayable files always degrade to a silent no-op. */
@@ -31,7 +68,7 @@ export class AudioHooks {
 
       const audio = new Audio(url);
       audio.preload = 'auto';
-      audio.volume = sound === 'music' ? 0.15 : sound === 'finish' ? 0.32 : 0.26;
+      audio.volume = VOLUMES[sound];
       audio.loop = sound === 'music';
       audio.muted = this.muted;
       audio.addEventListener('error', () => this.sounds.delete(sound), { once: true });

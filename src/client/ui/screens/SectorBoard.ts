@@ -111,6 +111,9 @@ export class SectorBoard extends Phaser.Scene {
       .setPadding(18, 13)
       .setBackgroundColor(bg)
       .setInteractive({ useHandCursor: true })
-      .on('pointerdown', onClick);
+      .on('pointerdown', () => {
+        sessionAudio.play('uiTap');
+        onClick();
+      });
   }
 }

@@ -3,6 +3,7 @@
 // The vote options come from the typed voteState; onVote is injected. Once the
 // player has voted the widget locks and shows the live tally.
 import Phaser from 'phaser';
+import { sessionAudio } from '../../game/audioHooks';
 import { COLOR, FONT } from './theme';
 import { tomorrowTease, voteWidgetModel, type TomorrowConfig } from './betweenDays';
 
@@ -59,7 +60,10 @@ export function renderTomorrowPanel(scene: Phaser.Scene, config: TomorrowConfig,
           .setPadding(14, 8)
           .setBackgroundColor('#1B2740')
           .setInteractive({ useHandCursor: true })
-          .on('pointerdown', () => config.onVote(option.id))
+          .on('pointerdown', () => {
+            sessionAudio.play('uiTap');
+            config.onVote(option.id);
+          })
       );
     } else {
       add(mk(scene, 20, y, label, 12, COLOR.dim));

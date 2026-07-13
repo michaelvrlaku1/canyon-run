@@ -2,6 +2,7 @@
 // first run of a session. Two hints, dismissed on the first input, shown at most
 // once per session. Phaser overlay scene; onDismiss is injected.
 import Phaser from 'phaser';
+import { sessionAudio } from '../../game/audioHooks';
 import { COLOR, FONT, VIEW } from './theme';
 import type { HowToConfig } from './viewModels';
 
@@ -54,6 +55,7 @@ export class HowTo extends Phaser.Scene {
   }
 
   private dismiss(): void {
+    sessionAudio.play('uiTap');
     markHowToSeen();
     this.config.onDismiss?.();
     this.scene.stop();
