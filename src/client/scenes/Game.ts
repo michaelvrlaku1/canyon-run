@@ -21,6 +21,19 @@ type Spark = {
   vy: number;
   life: number;
 };
+type BoostGate = {
+  visual: Phaser.GameObjects.Graphics;
+  x: number;
+  y: number;
+  consumed: boolean;
+};
+
+const BOOST_GATE_LAYOUT = [
+  { progress: 900, offset: 0 },
+  { progress: 2050, offset: 48 },
+  { progress: 3260, offset: -24 },
+  { progress: 4380, offset: 0 },
+] as const;
 
 /** Day 1 feel track: deliberately fixed, hand-shaped, and free of generated content. */
 export class Game extends Phaser.Scene {
@@ -28,6 +41,7 @@ export class Game extends Phaser.Scene {
   private wake!: Phaser.GameObjects.Graphics;
   private ship!: Phaser.GameObjects.Graphics;
   private sparks: Spark[] = [];
+  private boostGates: BoostGate[] = [];
 
   private raceClock!: Phaser.GameObjects.Text;
   private speedReadout!: Phaser.GameObjects.Text;
@@ -63,6 +77,7 @@ export class Game extends Phaser.Scene {
   create(): void {
     this.cameras.main.setBackgroundColor(NAVY);
     this.drawTrack();
+    this.createBoostGates();
     this.createWake();
     this.createSparkPool();
     this.createShip();
@@ -117,6 +132,7 @@ export class Game extends Phaser.Scene {
     this.ship.rotation = this.facing + Math.PI / 2;
 
     this.resolveWallContact();
+    this.updateBoostGates();
     this.drawWake();
     this.updateHud();
 
@@ -188,6 +204,35 @@ export class Game extends Phaser.Scene {
 
   private createWake(): void {
     this.wake = this.add.graphics().setDepth(2);
+  }
+
+  private createBoostGates(): void {
+    this.boostGates = BOOST_GATE_LAYOUT.map(({ progress, offset }) => {
+      const x = this.centerAt(progress) + offset;
+      const y = START_Y - progress;
+      const visual = this.add.graphics({ x, y }).setDepth(3);
+
+      visual.lineStyle(7, AMBER, 0.2);
+      visual.beginPath();
+      visual.moveTo(-34, 10);
+      visual.lineTo(-18, -10);
+      visual.lineTo(-2, 10);
+      visual.moveTo(2, 10);
+      visual.lineTo(18, -10);
+      visual.lineTo(34, 10);
+      visual.strokePath();
+      visual.lineStyle(3, AMBER, 1);
+      visual.beginPath();
+      visual.moveTo(-34, 10);
+      visual.lineTo(-18, -10);
+      visual.lineTo(-2, 10);
+      visual.moveTo(2, 10);
+      visual.lineTo(18, -10);
+      visual.lineTo(34, 10);
+      visual.strokePath();
+
+      return { visual, x, y, consumed: false };
+    });
   }
 
   private createShip(): void {
@@ -332,6 +377,46 @@ export class Game extends Phaser.Scene {
     }
   }
 
+  private spawnBoostBurst(x: number, y: number): void {
+    let activated = 0;
+    for (const spark of this.sparks) {
+      if (spark.life > 0) continue;
+      const angle = Phaser.Math.FloatBetween(0, Math.PI * 2);
+      const speed = Phaser.Math.Between(70, 190);
+      spark.life = Phaser.Math.FloatBetween(0.2, 0.48);
+      spark.vx = Math.cos(angle) * speed;
+      spark.vy = Math.sin(angle) * speed;
+      spark.dot.setPosition(x, y).setAlpha(1).setVisible(true);
+      activated += 1;
+      if (activated === 20) break;
+    }
+  }
+
+  private updateBoostGates(): void {
+    for (const gate of this.boostGates) {
+      if (gate.consumed) continue;
+
+      const pulse = 0.82 + Math.sin(this.time.now * 0.007) * 0.18;
+      gate.visual.setAlpha(pulse).setScale(0.96 + pulse * 0.05);
+
+      if (Math.abs(this.ship.x - gate.x) > 45 || Math.abs(this.ship.y - gate.y) > 22) continue;
+
+      gate.consumed = true;
+      gate.visual.setAlpha(0.2).setScale(1);
+      this.boostTimer = BOOST_T;
+
+      const speed = Math.hypot(this.vx, this.vy);
+      const boostedSpeed = Math.min(MAXS + BOOST_V, speed + BOOST_V);
+      if (speed > 0) {
+        this.vx = (this.vx / speed) * boostedSpeed;
+        this.vy = (this.vy / speed) * boostedSpeed;
+      }
+
+      this.spawnBoostBurst(gate.x, gate.y);
+      this.cameras.main.shake(75, 0.004);
+    }
+  }
+
   private updateSparks(dt: number): void {
     for (const spark of this.sparks) {
       if (spark.life <= 0) continue;
@@ -419,6 +504,10 @@ export class Game extends Phaser.Scene {
     for (const spark of this.sparks) {
       spark.life = 0;
       spark.dot.setVisible(false);
+    }
+    for (const gate of this.boostGates) {
+      gate.consumed = false;
+      gate.visual.setAlpha(1).setScale(1);
     }
 
     this.cameras.main.stopFollow();
