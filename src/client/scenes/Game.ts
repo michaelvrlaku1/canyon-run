@@ -27,6 +27,26 @@ type BoostGate = {
   y: number;
   consumed: boolean;
 };
+type BranchChoice = 'L' | 'R';
+type DiamondTemplate = {
+  start: number;
+  end: number;
+  commit: number;
+  safeBranch: BranchChoice;
+  safeHalfWidth: number;
+  riskHalfWidth: number;
+  safeOffset: number;
+  riskOffset: number;
+  safeWiggle: number;
+  safeWiggleCycles: number;
+  riskPips: number;
+};
+type DiamondFork = {
+  template: DiamondTemplate;
+  branches: Record<BranchChoice, Phaser.GameObjects.Graphics>;
+  seal: Phaser.GameObjects.Graphics;
+  choice: BranchChoice | null;
+};
 
 const BOOST_GATE_LAYOUT = [
   { progress: 900, offset: 0 },
@@ -35,6 +55,35 @@ const BOOST_GATE_LAYOUT = [
   { progress: 4380, offset: 0 },
 ] as const;
 
+const DIAMOND_TEMPLATES: readonly DiamondTemplate[] = [
+  {
+    start: 1200,
+    end: 1950,
+    commit: 1320,
+    safeBranch: 'L',
+    safeHalfWidth: 44,
+    riskHalfWidth: 32,
+    safeOffset: 68,
+    riskOffset: 48,
+    safeWiggle: 24,
+    safeWiggleCycles: 4,
+    riskPips: 1,
+  },
+  {
+    start: 3450,
+    end: 4250,
+    commit: 3570,
+    safeBranch: 'R',
+    safeHalfWidth: 42,
+    riskHalfWidth: 24,
+    safeOffset: 72,
+    riskOffset: 52,
+    safeWiggle: 38,
+    safeWiggleCycles: 6,
+    riskPips: 3,
+  },
+];
+
 /** Day 1 feel track: deliberately fixed, hand-shaped, and free of generated content. */
 export class Game extends Phaser.Scene {
   private track!: Phaser.GameObjects.Graphics;
@@ -42,6 +91,8 @@ export class Game extends Phaser.Scene {
   private ship!: Phaser.GameObjects.Graphics;
   private sparks: Spark[] = [];
   private boostGates: BoostGate[] = [];
+  private diamondForks: DiamondFork[] = [];
+  private routeChoices: BranchChoice[] = [];
 
   private raceClock!: Phaser.GameObjects.Text;
   private speedReadout!: Phaser.GameObjects.Text;
@@ -77,6 +128,7 @@ export class Game extends Phaser.Scene {
   create(): void {
     this.cameras.main.setBackgroundColor(NAVY);
     this.drawTrack();
+    this.createDiamondForks();
     this.createBoostGates();
     this.createWake();
     this.createSparkPool();
@@ -131,6 +183,7 @@ export class Game extends Phaser.Scene {
     this.ship.y += this.vy * dt;
     this.ship.rotation = this.facing + Math.PI / 2;
 
+    this.updateForkCommitment();
     this.resolveWallContact();
     this.updateBoostGates();
     this.drawWake();
@@ -200,6 +253,116 @@ export class Game extends Phaser.Scene {
       finishCenter + finishHalf,
       FINISH_Y,
     );
+
+    // The base corridor is removed inside each fork before its two authored branches are drawn.
+    for (const fork of DIAMOND_TEMPLATES) {
+      this.track.fillStyle(0x060913, 1).fillRect(0, START_Y - fork.end, WORLD_W, fork.end - fork.start);
+    }
+  }
+
+  private createDiamondForks(): void {
+    this.diamondForks = DIAMOND_TEMPLATES.map((template) => {
+      const branches = {
+        L: this.drawDiamondBranch(template, 'L'),
+        R: this.drawDiamondBranch(template, 'R'),
+      };
+      const mouthX = this.centerAt(template.commit);
+      const mouthY = START_Y - template.commit;
+      const seal = this.add.graphics({ x: mouthX, y: mouthY }).setDepth(2).setVisible(false);
+      seal.lineStyle(5, AMBER, 0.24);
+      seal.lineBetween(-18, -15, 18, 15).lineBetween(18, -15, -18, 15);
+      seal.lineStyle(2, AMBER, 1);
+      seal.lineBetween(-18, -15, 18, 15).lineBetween(18, -15, -18, 15);
+
+      this.drawForkSignage(template);
+      return { template, branches, seal, choice: null };
+    });
+  }
+
+  private drawDiamondBranch(
+    template: DiamondTemplate,
+    branch: BranchChoice,
+  ): Phaser.GameObjects.Graphics {
+    const visual = this.add.graphics().setDepth(1);
+    const left: Phaser.Math.Vector2[] = [];
+    const right: Phaser.Math.Vector2[] = [];
+
+    for (let progress = template.start; progress <= template.end; progress += 10) {
+      const geometry = this.diamondGeometryAt(template, branch, progress);
+      const y = START_Y - progress;
+      left.push(new Phaser.Math.Vector2(geometry.center - geometry.halfWidth, y));
+      right.push(new Phaser.Math.Vector2(geometry.center + geometry.halfWidth, y));
+    }
+
+    const corridor = [...left, ...right.slice().reverse()];
+    visual.fillStyle(0x0e1526, 1).fillPoints(corridor, true);
+    visual.lineStyle(16, 0x111a2f, 1).strokePoints(left, false);
+    visual.lineStyle(16, 0x111a2f, 1).strokePoints(right, false);
+    visual.lineStyle(2, CYAN, 0.72).strokePoints(left, false);
+    visual.lineStyle(2, CYAN, 0.72).strokePoints(right, false);
+    return visual;
+  }
+
+  private drawForkSignage(template: DiamondTemplate): void {
+    const progress = template.start - 105;
+    const y = START_Y - progress;
+    const center = this.centerAt(progress);
+    const safeSign = '▬▬▬';
+    const riskSign = `▬  ${Array.from({ length: template.riskPips }, () => '⚠').join(' ')}`;
+
+    for (const branch of ['L', 'R'] as const) {
+      const isSafe = branch === template.safeBranch;
+      this.add
+        .text(center + (branch === 'L' ? -62 : 62), y, isSafe ? safeSign : riskSign, {
+          fontFamily: '"Chakra Petch", "Arial Narrow", monospace',
+          fontSize: '14px',
+          fontStyle: 'bold',
+          color: isSafe ? '#00D4FF' : '#FFB300',
+          stroke: '#0A0E1A',
+          strokeThickness: 5,
+        })
+        .setOrigin(0.5)
+        .setDepth(5);
+    }
+
+    const commitment = this.add.graphics().setDepth(2);
+    const commitCenter = this.centerAt(template.commit);
+    const commitY = START_Y - template.commit;
+    const commitHalf = this.halfWidthAt(template.commit) - 4;
+    commitment.lineStyle(5, AMBER, 0.18).lineBetween(
+      commitCenter - commitHalf,
+      commitY,
+      commitCenter + commitHalf,
+      commitY,
+    );
+    commitment.lineStyle(2, AMBER, 0.9).lineBetween(
+      commitCenter - commitHalf,
+      commitY,
+      commitCenter + commitHalf,
+      commitY,
+    );
+  }
+
+  private diamondGeometryAt(
+    template: DiamondTemplate,
+    branch: BranchChoice,
+    progress: number,
+  ): { center: number; halfWidth: number } {
+    const t = Phaser.Math.Clamp((progress - template.start) / (template.end - template.start), 0, 1);
+    const envelope = Math.sin(Math.PI * t);
+    const isSafe = branch === template.safeBranch;
+    const side = branch === 'L' ? -1 : 1;
+    const branchOffset = isSafe
+      ? envelope *
+        (template.safeOffset +
+          template.safeWiggle * Math.sin(template.safeWiggleCycles * Math.PI * 2 * t))
+      : envelope * template.riskOffset;
+    const targetHalfWidth = isSafe ? template.safeHalfWidth : template.riskHalfWidth;
+
+    return {
+      center: this.centerAt(progress) + side * branchOffset,
+      halfWidth: Phaser.Math.Linear(this.halfWidthAt(progress), targetHalfWidth, envelope),
+    };
   }
 
   private createWake(): void {
@@ -342,8 +505,15 @@ export class Game extends Phaser.Scene {
 
   private resolveWallContact(): void {
     const progress = START_Y - this.ship.y;
-    const center = this.centerAt(progress);
-    const limit = this.halfWidthAt(progress) - SHIP_RADIUS;
+    const activeFork = this.diamondForks.find(
+      ({ template, choice }) =>
+        choice !== null && progress >= template.commit && progress <= template.end,
+    );
+    const geometry = activeFork
+      ? this.diamondGeometryAt(activeFork.template, activeFork.choice as BranchChoice, progress)
+      : { center: this.centerAt(progress), halfWidth: this.halfWidthAt(progress) };
+    const center = geometry.center;
+    const limit = geometry.halfWidth - SHIP_RADIUS;
     const offset = this.ship.x - center;
     if (Math.abs(offset) <= limit) return;
 
@@ -362,6 +532,28 @@ export class Game extends Phaser.Scene {
     this.time.delayedCall(90, () => this.hullReadout.setColor('#00D4FF'));
 
     if (this.hull <= 0) this.destroyShip();
+  }
+
+  private updateForkCommitment(): void {
+    const progress = START_Y - this.ship.y;
+    const forkIndex = this.diamondForks.findIndex(
+      ({ template, choice }) =>
+        choice === null && progress >= template.commit && progress <= template.end,
+    );
+    if (forkIndex < 0) return;
+
+    const fork = this.diamondForks[forkIndex];
+    const choice: BranchChoice = this.ship.x < this.centerAt(fork.template.commit) ? 'L' : 'R';
+    const other: BranchChoice = choice === 'L' ? 'R' : 'L';
+    fork.choice = choice;
+    this.routeChoices[forkIndex] = choice;
+    fork.branches[other].setVisible(false);
+    fork.seal
+      .setPosition(
+        this.centerAt(fork.template.commit) + (other === 'L' ? -38 : 38),
+        START_Y - fork.template.commit,
+      )
+      .setVisible(true);
   }
 
   private spawnSparks(side: number): void {
@@ -472,6 +664,7 @@ export class Game extends Phaser.Scene {
     this.state = 'finished';
     this.vx = 0;
     this.vy = 0;
+    console.info(`[Canyon Run] route ${this.routeChoices.join('-')}`);
     this.showEndState('RUN COMPLETE', AMBER, `TIME  //  ${this.elapsed.toFixed(2)}s`);
   }
 
@@ -493,6 +686,7 @@ export class Game extends Phaser.Scene {
     this.vy = -70;
     this.scrapeIFrames = 0;
     this.boostTimer = 0;
+    this.routeChoices = [];
     this.heldPointers.clear();
 
     this.ship
@@ -508,6 +702,12 @@ export class Game extends Phaser.Scene {
     for (const gate of this.boostGates) {
       gate.consumed = false;
       gate.visual.setAlpha(1).setScale(1);
+    }
+    for (const fork of this.diamondForks) {
+      fork.choice = null;
+      fork.branches.L.setVisible(true);
+      fork.branches.R.setVisible(true);
+      fork.seal.setVisible(false);
     }
 
     this.cameras.main.stopFollow();
