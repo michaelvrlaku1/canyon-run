@@ -43,6 +43,7 @@ type PendingSubmission = {
 export class Game extends Phaser.Scene {
   private trackBuilder!: TrackBuilder;
   private wake!: Phaser.GameObjects.Graphics;
+  private speedFx!: Phaser.GameObjects.Graphics;
   private ship!: Phaser.GameObjects.Graphics;
   private sparks: Spark[] = [];
   private boostGates: BoostGate[] = [];
@@ -277,6 +278,7 @@ export class Game extends Phaser.Scene {
       return;
     }
     this.drawWake();
+    this.updateSpeedFx(speed);
     this.updateHud();
 
     if (this.ship.y <= this.trackBuilder.layout.finishY) this.finishRun();
@@ -372,6 +374,7 @@ export class Game extends Phaser.Scene {
       .setOrigin(0.5, 1)
       .setScrollFactor(0)
       .setDepth(19);
+    this.speedFx = this.add.graphics().setScrollFactor(0).setDepth(2.5);
 
     this.stamp = fixedText(190, 232, '', 25, '#FF4757')
       .setOrigin(0.5)
@@ -420,7 +423,7 @@ export class Game extends Phaser.Scene {
   }
 
   private trackPointer(pointer: Phaser.Input.Pointer): void {
-    if (this.state !== 'racing') return;
+    if (this.state !== 'racing' && this.state !== 'landing') return;
     this.heldPointers.set(pointer.id, pointer.x < VIEW_W / 2 ? 'left' : 'right');
   }
 
@@ -467,6 +470,7 @@ export class Game extends Phaser.Scene {
     this.audioHooks.play('scrape');
     this.spawnSparks(side);
     this.cameras.main.shake(110, 0.006);
+    this.cameras.main.flash(65, 255, 71, 87, false);
     this.hullReadout.setColor('#FFFFFF');
     this.time.delayedCall(90, () => this.hullReadout.setColor('#00D4FF'));
 
@@ -546,6 +550,25 @@ export class Game extends Phaser.Scene {
     }
   }
 
+  private spawnLandingBurst(x: number, y: number): void {
+    let activated = 0;
+    for (const spark of this.sparks) {
+      if (spark.life > 0) continue;
+      const angle = Phaser.Math.FloatBetween(0, Math.PI * 2);
+      const speed = Phaser.Math.Between(45, 135);
+      spark.life = Phaser.Math.FloatBetween(0.35, 0.65);
+      spark.vx = Math.cos(angle) * speed;
+      spark.vy = Math.sin(angle) * speed;
+      spark.dot
+        .setFillStyle(activated % 3 === 0 ? AMBER : CYAN)
+        .setPosition(x, y)
+        .setAlpha(1)
+        .setVisible(true);
+      activated += 1;
+      if (activated === 28) break;
+    }
+  }
+
   private updateFloatingElements(): void {
     if (this.state !== 'racing') return;
 
@@ -607,7 +630,8 @@ export class Game extends Phaser.Scene {
     this.scrapeIFrames = PHYSICS.SCRAPE_IFRAMES;
     this.audioHooks.play('scrape');
     this.spawnSparks(-side);
-    this.cameras.main.shake(110, 0.006);
+    this.cameras.main.shake(120, 0.007);
+    this.cameras.main.flash(70, 255, 71, 87, false);
     this.hullReadout.setColor('#FFFFFF');
     this.time.delayedCall(90, () => this.hullReadout.setColor('#00D4FF'));
 
@@ -647,6 +671,38 @@ export class Game extends Phaser.Scene {
 
       this.spawnBoostBurst(gate.x, gate.y);
       this.cameras.main.shake(75, 0.004);
+      this.cameras.main.flash(55, 255, 179, 0, false);
+      this.punchCamera(1.035, 180);
+    }
+  }
+
+  private punchCamera(zoom: number, duration: number): void {
+    const camera = this.cameras.main;
+    this.tweens.killTweensOf(camera);
+    camera.setZoom(zoom);
+    this.tweens.add({ targets: camera, zoom: 1, duration, ease: 'Cubic.Out' });
+  }
+
+  private updateSpeedFx(speed: number): void {
+    this.speedFx.clear();
+    const intensity = Phaser.Math.Clamp(
+      (speed - MAXS * 0.62) / (MAXS + BOOST_V - MAXS * 0.62),
+      0,
+      1,
+    );
+    if (intensity <= 0) return;
+    const boosted = this.boostTimer > 0;
+    const count = boosted ? 10 : 6;
+    const color = boosted ? AMBER : CYAN;
+    const alpha = (boosted ? 0.07 : 0.025) + intensity * (boosted ? 0.08 : 0.045);
+    this.speedFx.lineStyle(1, color, alpha);
+    for (let index = 0; index < count; index += 1) {
+      const left = index % 2 === 0;
+      const lane = (index * 37) % 76;
+      const x = left ? 10 + lane : VIEW_W - 10 - lane;
+      const y = (this.time.now * (0.24 + intensity * 0.16) + index * 83) % 600;
+      const length = 10 + intensity * 34 + (index % 3) * 4;
+      this.speedFx.lineBetween(x, y, x, y + length);
     }
   }
 
@@ -769,6 +825,7 @@ export class Game extends Phaser.Scene {
       steer,
     });
     this.drawWake();
+    this.updateSpeedFx(Math.hypot(this.vx, this.vy));
     this.speedReadout.setText(Math.round(Math.hypot(this.vx, this.vy)).toString().padStart(3, '0'));
 
     const speed = Math.hypot(this.vx, this.vy);
@@ -826,6 +883,8 @@ export class Game extends Phaser.Scene {
     if (outcome === 'stick') {
       this.statusReadout.setText('PERFECT LANDING  //  −2.50s');
       this.cameras.main.flash(120, 0, 212, 255, false);
+      this.spawnLandingBurst(this.ship.x, this.ship.y);
+      this.punchCamera(1.025, 260);
     } else if (outcome === 'crash') {
       this.statusReadout.setText('HARD CONTACT  //  +3.00s');
       this.cameras.main.shake(140, 0.008);
@@ -1085,6 +1144,9 @@ export class Game extends Phaser.Scene {
       });
     }
     this.wake.clear();
+    this.speedFx.clear();
+    this.tweens.killTweensOf(this.cameras.main);
+    this.cameras.main.setZoom(1);
     for (const spark of this.sparks) {
       spark.life = 0;
       spark.dot.setVisible(false);
