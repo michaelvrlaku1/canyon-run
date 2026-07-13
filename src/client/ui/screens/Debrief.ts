@@ -31,13 +31,16 @@ export class Debrief extends Phaser.Scene {
     // Nemesis line, verbatim (SPEC §3.1).
     const line = nemesisLine(nemesis);
     if (line) this.text(190, 200, line, 13, COLOR.amber, 'bold').setOrigin(0.5);
+    if ('rank' in run) {
+      this.text(190, 224, `RANK  //  ${run.rank}`, 11, COLOR.cyan, 'bold').setOrigin(0.5);
+    }
 
     // Medal / near-miss (SPEC §5).
-    this.add.rectangle(190, 250, 300, 40, 0x141d33, 1).setStrokeStyle(1, 0xffb300, 0.4);
-    this.text(190, 250, formatMedalLine(medal), 15, COLOR.text, 'bold').setOrigin(0.5);
+    this.add.rectangle(190, 270, 300, 40, 0x141d33, 1).setStrokeStyle(1, 0xffb300, 0.4);
+    this.text(190, 270, formatMedalLine(medal), 15, COLOR.text, 'bold').setOrigin(0.5);
 
     // Secondary actions (SPEC S5): EXPORT GHOST · ROUTE REPORT.
-    let sy = 320;
+    let sy = 330;
     if (this.config.onExportGhost) {
       this.button(190, sy, '👻 EXPORT GHOST', COLOR.text, '#1B2740', this.config.onExportGhost).setOrigin(0.5);
       sy += 48;

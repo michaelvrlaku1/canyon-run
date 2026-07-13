@@ -4,7 +4,12 @@ import { GAME, PHYSICS } from '../../shared/constants';
 import { AudioHooks } from '../game/audioHooks';
 import { authoredDailySector } from '../game/localTestSector';
 import { RunTelemetryRecorder } from '../game/runTelemetry';
-import { submitRun } from '../net/api';
+import { exportGhost, submitRun } from '../net/api';
+import {
+  buildResultCard,
+  shareResultCard,
+  type ResultCardMedal,
+} from '../ui/resultCard';
 import {
   TrackBuilder,
   type BoostGate,
@@ -56,6 +61,7 @@ export class Game extends Phaser.Scene {
   private pendingSubmission: PendingSubmission | null = null;
   private runId = 0;
   private submissionInFlight = false;
+  private debriefOpen = false;
   private bootOverlay: Phaser.GameObjects.Container | null = null;
   private retryAction: () => void = () => this.resetRun();
 
@@ -755,7 +761,7 @@ export class Game extends Phaser.Scene {
   }
 
   private attemptRetry(): void {
-    if (this.submissionInFlight) return;
+    if (this.submissionInFlight || this.debriefOpen) return;
     this.retryAction();
   }
 
@@ -782,24 +788,99 @@ export class Game extends Phaser.Scene {
   }
 
   private showDebrief(result: SubmitRunResponse, dnf: boolean): void {
+    const pending = this.pendingSubmission;
+    if (!pending) return;
+    const submission = pending.submission;
+    const medal = this.medalForResult(result, dnf);
+    const buildCard = (ghostCode?: string): string =>
+      buildResultCard({
+        sectorCode: this.currentSector.code,
+        sectorName: this.currentSector.name,
+        label: result.isFirstRun ? 'FIRST RUN' : 'BEST',
+        timeSeconds: result.finalTime,
+        route: submission.route,
+        landing: submission.landing,
+        medal,
+        rivalsDown: 'rivalry' in result ? result.rivalry.rivalsDownToday : 0,
+        wraithSlayer: 'rivalry' in result && result.rivalry.wraithSlayer,
+        ...(ghostCode ? { ghostCode } : {}),
+      });
+
+    this.debriefOpen = true;
+    this.scene.launch('Debrief', {
+      run: result,
+      medal,
+      nemesis: 'nemesis' in result ? result.nemesis : null,
+      onRetry: () => {
+        this.debriefOpen = false;
+        this.scene.stop('Debrief');
+        this.attemptRetry();
+      },
+      onShare: () => void shareResultCard(buildCard()),
+      onExportGhost: () => void this.exportGhostCard(buildCard),
+      ...('routeReport' in result
+        ? { onRouteReport: () => void shareResultCard(this.formatRouteReport(result)) }
+        : {}),
+    });
+    this.scene.bringToTop('Debrief');
+  }
+
+  private medalForResult(result: SubmitRunResponse, dnf: boolean): ResultCardMedal {
     if (dnf || !('rank' in result)) {
-      this.showEndState(
-        'DNF',
-        RED,
-        `DNF  //  ${result.finalTime.toFixed(2)}s\nRUN LOGGED`,
+      const progress = Phaser.Math.Clamp(
+        (this.trackBuilder.startY - this.ship.y) / this.trackBuilder.layout.trackLength,
+        0,
+        1,
       );
-      return;
+      const splits = this.runTelemetry.diagnostics().checkpointSplits;
+      return {
+        tier: 'dnf',
+        lostAtPct: Math.round(progress * 100),
+        splitsSurvived: splits.length > 0 ? splits.map((_, index) => `CP${index + 1}`).join(' ') : 'NO SPLITS',
+      };
     }
 
-    const label = result.isFirstRun ? 'FIRST RUN' : result.pbImproved ? 'BEST' : 'RUN LOGGED';
-    const nemesisLine = result.nemesis
-      ? `▲ ${result.nemesis.gap.toFixed(2)}s BEHIND: ${result.nemesis.callsign}`
-      : 'NO ACTIVE NEMESIS';
-    this.showEndState(
-      label,
-      AMBER,
-      `TIME  //  ${result.finalTime.toFixed(2)}s\nRANK  //  ${result.rank}\n${nemesisLine}`,
-    );
+    switch (result.medal) {
+      case 'gold':
+        return {
+          tier: 'gold',
+          sectorRecord: false,
+          gapSeconds: Math.max(0, this.currentSector.medalTimes.gold - result.finalTime),
+        };
+      case 'silver':
+        return {
+          tier: 'silver',
+          gapSeconds: Math.max(0, result.finalTime - this.currentSector.medalTimes.gold),
+        };
+      case 'bronze':
+        return {
+          tier: 'bronze',
+          gapSeconds: Math.max(0, result.finalTime - this.currentSector.medalTimes.silver),
+        };
+      default:
+        return {
+          tier: 'none',
+          gapSeconds: Math.max(0, result.finalTime - this.currentSector.medalTimes.bronze),
+        };
+    }
+  }
+
+  private async exportGhostCard(buildCard: (ghostCode?: string) => string): Promise<void> {
+    const result = await exportGhost();
+    if (!result.ok) return;
+    await shareResultCard(buildCard(result.data.code));
+  }
+
+  private formatRouteReport(result: Extract<SubmitRunResponse, { rank: string }>): string {
+    const report = result.routeReport;
+    return [
+      `CANYON RUN — ROUTE REPORT ${this.currentSector.code}`,
+      ...(['L-L', 'L-R', 'R-L', 'R-R'] as const).map((route) => {
+        const share = Math.round(report.distribution[route] * 100);
+        const fastest = report.fastestByRoute[route];
+        return `${route} · ${share}% · ${fastest === null ? 'NO TIME' : `${fastest.toFixed(2)}s`}`;
+      }),
+    ].join('\n');
   }
 
   private showEndState(label: string, color: number, detail: string): void {
@@ -815,6 +896,7 @@ export class Game extends Phaser.Scene {
 
   private resetRun(): void {
     this.runId += 1;
+    this.debriefOpen = false;
     this.state = 'racing';
     this.elapsed = 0;
     this.hull = this.hullMax;
