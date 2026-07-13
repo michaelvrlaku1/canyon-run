@@ -285,7 +285,10 @@ export class Game extends Phaser.Scene {
   }
 
   private bindControls(): void {
-    this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => this.trackPointer(pointer));
+    this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
+      this.audioHooks.startMusic();
+      this.trackPointer(pointer);
+    });
     this.input.on('pointermove', (pointer: Phaser.Input.Pointer) => {
       if (pointer.isDown) this.trackPointer(pointer);
     });
@@ -297,6 +300,7 @@ export class Game extends Phaser.Scene {
 
     const keyboard = this.input.keyboard;
     if (!keyboard) return;
+    keyboard.once('keydown', () => this.audioHooks.startMusic());
     this.keys = keyboard.addKeys('A,D,R') as typeof this.keys;
     this.cursors = keyboard.createCursorKeys();
     this.keys.R.on('down', () => {

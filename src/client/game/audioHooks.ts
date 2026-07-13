@@ -1,4 +1,5 @@
-export type GameSound = 'boost' | 'scrape' | 'finish';
+export type EffectSound = 'boost' | 'scrape' | 'finish';
+type GameSound = EffectSound | 'music';
 
 const discoveredAudio = import.meta.glob('/assets/audio/*.mp3', {
   eager: true,
@@ -10,12 +11,14 @@ const FILE_NAMES: Record<GameSound, string> = {
   boost: 'boost.mp3',
   scrape: 'scrape.mp3',
   finish: 'finish.mp3',
+  music: 'music.mp3',
 };
 
 /** Optional session audio: absent or unplayable files always degrade to a silent no-op. */
 export class AudioHooks {
   private readonly sounds = new Map<GameSound, HTMLAudioElement>();
   private muted = false;
+  private musicStartRequested = false;
 
   preload(): void {
     for (const sound of Object.keys(FILE_NAMES) as GameSound[]) {
@@ -25,7 +28,8 @@ export class AudioHooks {
 
       const audio = new Audio(url);
       audio.preload = 'auto';
-      audio.volume = sound === 'finish' ? 0.32 : 0.26;
+      audio.volume = sound === 'music' ? 0.15 : sound === 'finish' ? 0.32 : 0.26;
+      audio.loop = sound === 'music';
       audio.muted = this.muted;
       audio.addEventListener('error', () => this.sounds.delete(sound), { once: true });
       this.sounds.set(sound, audio);
@@ -33,11 +37,19 @@ export class AudioHooks {
     }
   }
 
-  play(sound: GameSound): void {
+  play(sound: EffectSound): void {
     const audio = this.sounds.get(sound);
     if (!audio || this.muted) return;
     audio.currentTime = 0;
     void audio.play().catch(() => undefined);
+  }
+
+  startMusic(): void {
+    if (this.musicStartRequested) return;
+    this.musicStartRequested = true;
+    const music = this.sounds.get('music');
+    if (!music) return;
+    void music.play().catch(() => undefined);
   }
 
   toggleMuted(): boolean {
