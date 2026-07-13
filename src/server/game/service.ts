@@ -108,7 +108,10 @@ export class GameService {
       this.redis.hGetAll(keys.userDay(user.id, date)),
       this.redis.hGetAll(keys.vote(date)),
     ]);
-    const best = await this.redis.zRange(keys.leaderboard(date, 'best'), 0, 2, { by: 'rank' });
+    const [best, yesterdayPodium] = await Promise.all([
+      this.redis.zRange(keys.leaderboard(date, 'best'), 0, 2, { by: 'rank' }),
+      this.yesterdayPodium(date),
+    ]);
     return {
       date,
       serverTime: this.now().toISOString(),
@@ -118,7 +121,34 @@ export class GameService {
       voteState,
       podiumGhostRefs: best.map((row) => ({ userId: row.member, ghostRef: keys.pbGhost(row.member) })),
       squadron: squadron.map(({ callsign, time_ms, route, landing, ghostRef }) => ({ callsign, time_ms, route, landing, ghostRef })),
+      yesterdayPodium,
     };
+  }
+
+  /** Yesterday's BEST TIME podium (top-3), callsigns/routes resolved for display.
+   *  Empty on the sector's first day. Leaderboard keys persist 14 days, so
+   *  yesterday's board is present. */
+  private async yesterdayPodium(date: string) {
+    const yesterday = previousDate(date);
+    const top = await this.redis.zRange(keys.leaderboard(yesterday, 'best'), 0, 2, { by: 'rank' });
+    const podium = [];
+    for (const [index, entry] of top.entries()) {
+      const [state, profile] = await Promise.all([
+        this.redis.hGetAll(keys.userDay(entry.member, yesterday)),
+        this.profile({ id: entry.member, username: entry.member }),
+      ]);
+      podium.push({
+        rank: index + 1,
+        userId: entry.member,
+        callsign: profile.callsign ?? entry.member,
+        time: entry.score / 1000,
+        route: state.bestRoute ?? '',
+        landing: state.bestLanding ?? '',
+        isSquadron: entry.member.startsWith('sqdn:'),
+        ghostRef: keys.pbGhost(entry.member),
+      });
+    }
+    return podium;
   }
 
   private async leaderboardHumans(date: string) {

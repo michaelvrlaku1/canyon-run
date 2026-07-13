@@ -116,6 +116,18 @@ export type LeaderboardQuery = { board?: LeaderboardBoard; route?: Route };
 // ─── Endpoint responses (SPEC v2 §8, one per route) ────────────────────────
 
 /** GET /api/daily */
+/** A finisher on yesterday's BEST TIME board (top-3), resolved for display. */
+export type YesterdayPodiumEntry = {
+  rank: number;
+  userId: string;
+  callsign: string;
+  time: number;
+  route: string;
+  landing: string;
+  isSquadron?: boolean;
+  ghostRef?: string;
+};
+
 export type DailyResponse = {
   date: string;
   serverTime: string;
@@ -131,6 +143,8 @@ export type DailyResponse = {
     landing: Landing;
     ghostRef: string;
   }>;
+  /** Yesterday's BEST TIME podium (top-3); empty on the sector's first day. */
+  yesterdayPodium: YesterdayPodiumEntry[];
 };
 
 /** POST /api/submit-run — fully scored run (rawMetrics.dnf falsy). */
