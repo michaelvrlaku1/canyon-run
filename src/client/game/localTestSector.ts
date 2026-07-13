@@ -164,8 +164,27 @@ const LOCAL_TEST_TRACK = {
     },
     {
       type: 'HULL_REPAIR',
+      progress: 1600,
+      lane: 0,
+      params: {
+        collisionRadius: 17,
+        pulseBase: 0.96,
+        pulseAmount: 0.08,
+        pulseRate: 5,
+        forkIndex: 0,
+        branch: 'L',
+      },
+    },
+    {
+      type: 'HULL_REPAIR',
       progress: 2580,
       lane: -0.72,
+      params: { collisionRadius: 17, pulseBase: 0.96, pulseAmount: 0.08, pulseRate: 5 },
+    },
+    {
+      type: 'HULL_REPAIR',
+      progress: 3120,
+      lane: -0.4,
       params: { collisionRadius: 17, pulseBase: 0.96, pulseAmount: 0.08, pulseRate: 5 },
     },
     {
