@@ -30,6 +30,10 @@ type Spark = {
   vy: number;
   life: number;
 };
+type PendingSubmission = {
+  runId: number;
+  submission: RunSubmission;
+};
 
 /** Day 1 feel track: deliberately fixed, hand-shaped, and free of generated content. */
 export class Game extends Phaser.Scene {
@@ -50,7 +54,9 @@ export class Game extends Phaser.Scene {
   private ready = false;
   private bootRequestInFlight = false;
   private currentSector!: SectorDef;
-  private pendingSubmission: RunSubmission | null = null;
+  private pendingSubmission: PendingSubmission | null = null;
+  private runId = 0;
+  private submissionInFlight = false;
   private bootOverlay: Phaser.GameObjects.Container | null = null;
   private retryAction: () => void = () => this.resetRun();
 
@@ -378,10 +384,10 @@ export class Game extends Phaser.Scene {
       .setVisible(false)
       .setInteractive({ useHandCursor: true });
 
-    this.retryButton.on('pointerdown', () => this.retryAction());
+    this.retryButton.on('pointerdown', () => this.attemptRetry());
     this.stamp.on('pointerdown', () => {
       const now = this.time.now;
-      if (now - this.lastStampTap <= 350) this.retryAction();
+      if (now - this.lastStampTap <= 350) this.attemptRetry();
       this.lastStampTap = now;
     });
   }
@@ -406,7 +412,7 @@ export class Game extends Phaser.Scene {
     this.keys = keyboard.addKeys('A,D,R') as typeof this.keys;
     this.cursors = keyboard.createCursorKeys();
     this.keys.R.on('down', () => {
-      if (this.state !== 'racing') this.retryAction();
+      if (this.state !== 'racing') this.attemptRetry();
     });
   }
 
@@ -720,7 +726,7 @@ export class Game extends Phaser.Scene {
       hullMax: this.hullMax,
       dnf,
     });
-    this.pendingSubmission = submission;
+    this.pendingSubmission = { runId: this.runId, submission };
     console.log(JSON.stringify(submission));
     console.info('[Canyon Run telemetry]', JSON.stringify(this.runTelemetry.diagnostics()));
     this.showEndState(
@@ -743,16 +749,31 @@ export class Game extends Phaser.Scene {
   }
 
   private async submitPendingRun(): Promise<void> {
-    const submission = this.pendingSubmission;
-    if (!submission) return;
+    const pending = this.pendingSubmission;
+    if (!pending || pending.runId !== this.runId || this.submissionInFlight) return;
+    const { runId, submission } = pending;
+    this.submissionInFlight = true;
     this.retryButton.setVisible(false);
-    this.statusReadout.setText('TRANSMITTING RUN DATA');
+    this.statusReadout.setText('SUBMITTING…');
     const result = await submitRun(submission);
+
+    this.submissionInFlight = false;
+    if (runId !== this.runId) return;
+
     if (!result.ok) {
-      this.showSyncFailure(submission.rawMetrics.rawTime);
+      if (result.retryable) {
+        this.showSyncFailure(submission.rawMetrics.rawTime);
+      } else {
+        this.showSessionExpired(submission.rawMetrics.rawTime);
+      }
       return;
     }
     this.showDebrief(result.data, Boolean(submission.rawMetrics.dnf));
+  }
+
+  private attemptRetry(): void {
+    if (this.submissionInFlight) return;
+    this.retryAction();
   }
 
   private showSyncFailure(localTime: number): void {
@@ -765,6 +786,16 @@ export class Game extends Phaser.Scene {
     this.retryAction = () => {
       void this.submitPendingRun();
     };
+  }
+
+  private showSessionExpired(localTime: number): void {
+    this.showEndState(
+      'SESSION EXPIRED',
+      RED,
+      `LOCAL TIME  //  ${localTime.toFixed(2)}s\nREFRESH TO RECONNECT`,
+    );
+    this.retryButton.setText('↻ REFRESH');
+    this.retryAction = () => window.location.reload();
   }
 
   private showDebrief(result: SubmitRunResponse, dnf: boolean): void {
@@ -800,6 +831,7 @@ export class Game extends Phaser.Scene {
   }
 
   private resetRun(): void {
+    this.runId += 1;
     this.state = 'racing';
     this.elapsed = 0;
     this.hull = this.hullMax;
