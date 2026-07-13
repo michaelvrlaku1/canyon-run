@@ -1,0 +1,118 @@
+import type { RunSubmission, SectorDef } from './types';
+
+export class RunRejected extends Error {}
+
+const finite = (value: number): boolean => Number.isFinite(value);
+
+function centerX(sector: SectorDef, routeName: RunSubmission['route'], distance: number): number {
+  const centerline = sector.routes[routeName].centerline;
+  return centerline[Math.min(centerline.length - 1, Math.max(0, Math.round(distance / 100)))]![0];
+}
+
+export function validateAndScore(input: RunSubmission, sector: SectorDef) {
+  const metrics = input.rawMetrics;
+  const route = sector.routes[input.route];
+  if (!route) throw new RunRejected('Invalid route');
+  if (!['stick', 'crash', 'skip'].includes(input.landing)) {
+    throw new RunRejected('Invalid landing outcome');
+  }
+  if (
+    !finite(metrics.rawTime) ||
+    metrics.rawTime <= 0 ||
+    !Number.isInteger(metrics.gatesHit) ||
+    !Number.isInteger(metrics.gatesOnChosenRoute) ||
+    !Number.isInteger(metrics.hullRemaining) ||
+    !Number.isInteger(metrics.hullMax) ||
+    metrics.gatesHit < 0 ||
+    metrics.gatesOnChosenRoute !== route.gates ||
+    metrics.gatesHit > metrics.gatesOnChosenRoute ||
+    metrics.hullMax !== (sector.oneHullSunday ? 1 : 3) ||
+    metrics.hullRemaining < 0 ||
+    metrics.hullRemaining > metrics.hullMax
+  ) {
+    throw new RunRejected('Impossible raw metrics');
+  }
+  if (!Array.isArray(input.telemetry) || input.telemetry.length < 2) {
+    throw new RunRejected('Telemetry is missing or incomplete');
+  }
+  let previousTime = -1;
+  let previousX = input.telemetry[0]![1];
+  let previousD = input.telemetry[0]![2];
+  for (const point of input.telemetry) {
+    if (point.length !== 3 || point.some((value) => !finite(value))) {
+      throw new RunRejected('Malformed telemetry point');
+    }
+    const [time, x, distance] = point;
+    if (time <= previousTime || time < 0 || distance < previousD - 3) {
+      throw new RunRejected('Telemetry order is impossible');
+    }
+    if (previousTime >= 0) {
+      const dt = time - previousTime;
+      if (dt < 0.07 || dt > 0.14) throw new RunRejected('Telemetry must be sampled at 10Hz');
+      const speed = Math.hypot(x - previousX, distance - previousD) / dt;
+      if (speed > 430) throw new RunRejected('Telemetry speed is impossible');
+    }
+    previousTime = time;
+    previousX = x;
+    previousD = distance;
+  }
+  const finishPoint = input.telemetry.find((point) => point[2] >= route.pathLength - 3);
+  if (!metrics.dnf && (!finishPoint || Math.abs(finishPoint[0] - metrics.rawTime) > 0.2)) {
+    throw new RunRejected('Telemetry finish crossing does not match raw time');
+  }
+  if (!metrics.dnf && previousD < route.pathLength * 0.96) {
+    throw new RunRejected('Finish distance was not reached');
+  }
+
+  const gateHits = route.gatePositions.filter(([gateX, gateD]) =>
+    input.telemetry.some(([, x, distance]) => Math.abs(distance - gateD) <= 30 && Math.abs(x - gateX) <= 55)
+  ).length;
+  if (gateHits !== metrics.gatesHit) throw new RunRejected('Gate count does not match telemetry');
+
+  let scrapes = 0;
+  let lastScrapeTime = -Infinity;
+  for (const [time, x, distance] of input.telemetry) {
+    if (distance <= route.pathLength && Math.abs(x - centerX(sector, input.route, distance)) > route.halfWidth && time - lastScrapeTime >= 0.8) {
+      scrapes += 1;
+      lastScrapeTime = time;
+    }
+  }
+  const recomputedHull = Math.max(0, metrics.hullMax - scrapes);
+  if (recomputedHull !== metrics.hullRemaining) throw new RunRejected('Hull count does not match telemetry');
+
+  const postFinish = input.telemetry.filter(([time]) => time > metrics.rawTime + 0.05);
+  if (input.landing === 'stick') {
+    if (postFinish.length < 2 || previousTime > metrics.rawTime + 4.05 || previousD > route.pathLength + 260) {
+      throw new RunRejected('Landing telemetry cannot prove a stick');
+    }
+    const a = input.telemetry.at(-2)!;
+    const b = input.telemetry.at(-1)!;
+    if (Math.hypot(b[1] - a[1], b[2] - a[2]) / (b[0] - a[0]) >= 20) {
+      throw new RunRejected('Landing stop speed is too high');
+    }
+  } else if (input.landing === 'crash') {
+    const hardContact = postFinish.some((point, index) => {
+      const prior = index === 0 ? finishPoint! : postFinish[index - 1]!;
+      return Math.hypot(point[1] - prior[1], point[2] - prior[2]) / (point[0] - prior[0]) > 40;
+    });
+    if (!hardContact) throw new RunRejected('Landing telemetry cannot prove hard contact');
+  } else if (postFinish.length > 1) {
+    throw new RunRejected('Fly-by telemetry is inconsistent');
+  }
+
+  const modifier = input.landing === 'stick' ? -2.5 : input.landing === 'crash' ? 3 : 0;
+  const finalTime = Number((metrics.rawTime + modifier).toFixed(3));
+  const gold = route.parTime * 0.91;
+  if (!metrics.dnf && finalTime < gold * 0.6) {
+    throw new RunRejected('Final time is physically impossible');
+  }
+  if (metrics.dnf) return { finalTime, runScore: 0, medal: null };
+
+  const bronze = route.parTime * 1.26;
+  const timeScore = Math.max(0, Math.min(1, (bronze - finalTime) / (bronze - gold))) * 780;
+  const boostScore = (metrics.gatesHit / Math.max(1, route.gates)) * 120;
+  const hullScore = (metrics.hullRemaining / metrics.hullMax) * 100;
+  const runScore = Math.round(timeScore + boostScore + hullScore);
+  const medal = finalTime <= gold ? 'gold' : finalTime <= route.parTime * 1.06 ? 'silver' : finalTime <= bronze ? 'bronze' : null;
+  return { finalTime, runScore, medal };
+}
