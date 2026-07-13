@@ -7,7 +7,7 @@ import type {
 } from '../../shared/api';
 import type { BranchChoice } from './trackBuilder';
 
-export type ClientLandingToken = 'flyby';
+export type ClientLandingToken = Landing;
 export type InputSample = [t: number, steer: number];
 
 type FrameSample = {
@@ -26,15 +26,14 @@ type SubmissionMetrics = {
   gatesHit: number;
   hullRemaining: number;
   hullMax: number;
+  landing: Landing;
   dnf?: boolean;
 };
 
 const SAMPLE_INTERVAL = 0.1;
-const SERVER_FLYBY_TOKEN: Landing = 'skip';
-
 /** Records allocation-light run evidence and assembles the server's current submission contract. */
 export class RunTelemetryRecorder {
-  readonly landingToken: ClientLandingToken = 'flyby';
+  landingToken: ClientLandingToken = 'skip';
   telemetry: TelemetryPoint[] = [];
   routeSequence: BranchChoice[] = [];
   checkpointSplits: number[] = [];
@@ -42,6 +41,8 @@ export class RunTelemetryRecorder {
 
   private nextSampleTime = SAMPLE_INTERVAL;
   private pendingXOverride: number | null = null;
+  private finishTelemetryLength: number | null = null;
+  private finishInputLength: number | null = null;
 
   reset(startX: number): void {
     this.telemetry = [[0, this.quantize(startX), 0]];
@@ -50,6 +51,9 @@ export class RunTelemetryRecorder {
     this.inputSamples = [[0, 0]];
     this.nextSampleTime = SAMPLE_INTERVAL;
     this.pendingXOverride = null;
+    this.finishTelemetryLength = null;
+    this.finishInputLength = null;
+    this.landingToken = 'skip';
   }
 
   sampleFrame(frame: FrameSample): void {
@@ -104,6 +108,31 @@ export class RunTelemetryRecorder {
     this.checkpointSplits[index] = this.quantize(elapsed);
   }
 
+  beginLanding(rawTime: number, finishX: number, finishDistance: number): void {
+    this.ensureFinishSample(rawTime, finishX, finishDistance);
+    this.finishTelemetryLength = this.telemetry.length;
+    this.finishInputLength = this.inputSamples.length;
+  }
+
+  resolveLanding(landing: Landing): void {
+    this.landingToken = landing;
+    if (landing !== 'skip') return;
+    if (this.finishTelemetryLength !== null) this.telemetry.length = this.finishTelemetryLength;
+    if (this.finishInputLength !== null) this.inputSamples.length = this.finishInputLength;
+  }
+
+  ensureLandingTerminal(elapsed: number, x: number, distance: number): void {
+    const last = this.telemetry.at(-1);
+    if (!last) return;
+    const sampleTime = Math.max(elapsed, last[0] + SAMPLE_INTERVAL);
+    this.telemetry.push([
+      this.quantize(sampleTime),
+      this.quantize(x),
+      Math.max(last[2], this.quantize(distance)),
+    ]);
+    this.inputSamples.push([this.quantize(sampleTime), 0]);
+  }
+
   assemble(sector: SectorDef, metrics: SubmissionMetrics): RunSubmission {
     const routeToken = this.routeSequence.join('-');
     if (!(routeToken in sector.routes)) {
@@ -118,7 +147,7 @@ export class RunTelemetryRecorder {
     return {
       telemetry: this.telemetry.map((point) => [...point]),
       route,
-      landing: SERVER_FLYBY_TOKEN,
+      landing: metrics.landing,
       rawMetrics: {
         rawTime: this.quantize(metrics.rawTime),
         gatesHit: metrics.gatesHit,

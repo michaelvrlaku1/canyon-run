@@ -155,7 +155,7 @@ export class GameService {
     if (runNumber > 40) throw new RunRejected('Daily submit limit exceeded');
     const scored = validateAndScore(input, sector);
     if (input.rawMetrics.dnf) {
-      return { ...scored, dailyCAI: numeric((await this.redis.hGetAll(dayKey)).dailyCAI), isFirstRun: false, pbImproved: false };
+      return { ...scored, landing: input.landing, dailyCAI: numeric((await this.redis.hGetAll(dayKey)).dailyCAI), isFirstRun: false, pbImproved: false };
     }
 
     const before = await this.redis.hGetAll(dayKey);
@@ -247,6 +247,7 @@ export class GameService {
 
     return {
       finalTime: scored.finalTime,
+      landing: input.landing,
       runScore: scored.runScore,
       dailyCAI,
       isFirstRun,

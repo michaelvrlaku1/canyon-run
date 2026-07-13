@@ -73,6 +73,43 @@ describe('Canyon Run API integration', () => {
     assert.equal(redis.zsets.get(keys.leaderboard('2026-07-13', 'first'))?.size, 1);
   });
 
+  test('POST /submit-run returns Landing tokens with exact stick/crash modifiers', async () => {
+    const { app } = setup();
+    const daily = await json(await app.request('/daily'));
+    const sector = daily.sectorDef as SectorDef;
+    const definition = sector.routes['L-L'];
+
+    const stick = telemetryFor(sector);
+    stick.landing = 'stick';
+    const stickX = stick.telemetry.at(-1)![1];
+    stick.telemetry.push(
+      [stick.rawMetrics.rawTime + 0.1, stickX, definition.pathLength + 1],
+      [stick.rawMetrics.rawTime + 0.2, stickX, definition.pathLength + 2],
+    );
+    const stickResponse = await json(await app.request('/submit-run', {
+      method: 'POST',
+      body: JSON.stringify(stick),
+      headers: { 'content-type': 'application/json' },
+    }));
+    assert.equal(stickResponse.landing, 'stick');
+    assert.equal(stickResponse.finalTime, stick.rawMetrics.rawTime - 2.5);
+
+    const crash = telemetryFor(sector);
+    crash.landing = 'crash';
+    crash.telemetry.push([
+      crash.rawMetrics.rawTime + 0.1,
+      crash.telemetry.at(-1)![1],
+      definition.pathLength + 10,
+    ]);
+    const crashResponse = await json(await app.request('/submit-run', {
+      method: 'POST',
+      body: JSON.stringify(crash),
+      headers: { 'content-type': 'application/json' },
+    }));
+    assert.equal(crashResponse.landing, 'crash');
+    assert.equal(crashResponse.finalTime, crash.rawMetrics.rawTime + 3);
+  });
+
   test('POST /submit-run rejects a forged impossible score', async () => {
     const { app } = setup();
     const daily = await json(await app.request('/daily'));

@@ -136,6 +136,7 @@ export type DailyResponse = {
 /** POST /api/submit-run — fully scored run (rawMetrics.dnf falsy). */
 export type SubmitRunScored = {
   finalTime: number;
+  landing: Landing;
   runScore: number;
   dailyCAI: number;
   isFirstRun: boolean;
@@ -158,6 +159,7 @@ export type SubmitRunScored = {
  *  DNF. See the contract-mismatch note in the extraction report. */
 export type SubmitRunDnf = {
   finalTime: number;
+  landing: Landing;
   runScore: number;
   dailyCAI: number;
   isFirstRun: boolean;

@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
-import type { DailyResponse, RunSubmission, SectorDef, SubmitRunResponse } from '../../shared/api';
-import { GAME, PHYSICS } from '../../shared/constants';
+import type { DailyResponse, Landing, RunSubmission, SectorDef, SubmitRunResponse } from '../../shared/api';
+import { GAME, LANDING, PHYSICS } from '../../shared/constants';
 import { sessionAudio } from '../game/audioHooks';
 import { authoredDailySector } from '../game/localTestSector';
 import { RunTelemetryRecorder } from '../game/runTelemetry';
@@ -27,7 +27,7 @@ const AMBER = 0xffb300;
 const NAVY = 0x0a0e1a;
 const RED = 0xff4757;
 
-type EndState = 'racing' | 'destroyed' | 'finished';
+type EndState = 'racing' | 'landing' | 'destroyed' | 'finished';
 type Spark = {
   dot: Phaser.GameObjects.Arc;
   vx: number;
@@ -91,6 +91,9 @@ export class Game extends Phaser.Scene {
   private elapsed = 0;
   private scrapeIFrames = 0;
   private boostTimer = 0;
+  private landingElapsed = 0;
+  private landingSettledTime = 0;
+  private landingOutcome: Landing = 'skip';
   private state: EndState = 'racing';
   private lastStampTap = -Infinity;
 
@@ -194,6 +197,10 @@ export class Game extends Phaser.Scene {
     const dt = Math.min(deltaMs / 1000, 1 / 30);
     this.updateSparks(dt);
 
+    if (this.state === 'landing') {
+      this.updateLanding(dt);
+      return;
+    }
     if (this.state !== 'racing') return;
 
     const previousElapsed = this.elapsed;
@@ -708,10 +715,124 @@ export class Game extends Phaser.Scene {
   }
 
   private finishRun(): void {
+    this.state = 'landing';
+    this.landingElapsed = 0;
+    this.landingSettledTime = 0;
+    this.landingOutcome = 'skip';
+    this.boostTimer = 0;
+    this.audioHooks.play('finish');
+    this.runTelemetry.beginLanding(
+      this.elapsed,
+      this.ship.x - this.trackBuilder.layout.telemetryOriginX,
+      this.trackBuilder.layout.trackLength,
+    );
+    this.statusReadout.setText('LANDING WINDOW  //  DOCK ◆ OR FLY-BY –');
+  }
+
+  private updateLanding(dt: number): void {
+    const finishY = this.trackBuilder.layout.finishY;
+    const bayCenter = this.centerAt(this.trackBuilder.layout.trackLength);
+    const bayMouthY = finishY - LANDING.BAY_MOUTH_OFFSET;
+    const bayBackY = finishY - LANDING.BAY_LENGTH;
+    const innerHalfWidth = LANDING.BAY_HALF_WIDTH - this.trackBuilder.layout.shipRadius;
+    const previousTime = this.elapsed + this.landingElapsed;
+    const previousX = this.ship.x - this.trackBuilder.layout.telemetryOriginX;
+    const previousDistance = this.landingDistance();
+    const previousShipX = this.ship.x;
+    const previousShipY = this.ship.y;
+
+    this.landingElapsed += dt;
+    const steer = this.steerInput();
+    this.facing += steer * ROT * dt;
+    const inBay =
+      this.ship.y <= bayMouthY &&
+      this.ship.y >= bayBackY &&
+      Math.abs(this.ship.x - bayCenter) < innerHalfWidth;
+    if (inBay) {
+      const drag = Math.exp(-LANDING.CAPTURE_DRAG * dt);
+      this.vx *= drag;
+      this.vy *= drag;
+    }
+
+    this.ship.x += this.vx * dt;
+    this.ship.y += this.vy * dt;
+    this.ship.rotation = this.facing + Math.PI / 2;
+    const currentTime = this.elapsed + this.landingElapsed;
+    const currentDistance = this.landingDistance();
+    this.runTelemetry.sampleFrame({
+      previousTime,
+      currentTime,
+      previousX,
+      currentX: this.ship.x - this.trackBuilder.layout.telemetryOriginX,
+      previousDistance,
+      currentDistance,
+      steer,
+    });
+    this.drawWake();
+    this.speedReadout.setText(Math.round(Math.hypot(this.vx, this.vy)).toString().padStart(3, '0'));
+
+    const speed = Math.hypot(this.vx, this.vy);
+    const withinRails = this.ship.y <= bayMouthY && this.ship.y >= bayBackY;
+    const wasInside = Math.abs(previousShipX - bayCenter) < innerHalfWidth;
+    const hitSideWall =
+      withinRails && wasInside && Math.abs(this.ship.x - bayCenter) >= innerHalfWidth;
+    const hitBackWall =
+      previousShipY > bayBackY &&
+      this.ship.y <= bayBackY &&
+      Math.abs(this.ship.x - bayCenter) <= LANDING.BAY_HALF_WIDTH;
+    if ((hitSideWall || hitBackWall) && speed > LANDING.CRASH_MIN_SPEED) {
+      this.finishLanding('crash');
+      return;
+    }
+
+    const centeredInBay =
+      this.ship.y <= bayMouthY &&
+      this.ship.y >= bayBackY &&
+      Math.abs(this.ship.x - bayCenter) < innerHalfWidth;
+    this.landingSettledTime = centeredInBay && speed < LANDING.STICK_MAX_SPEED
+      ? this.landingSettledTime + dt
+      : 0;
+    if (this.landingSettledTime >= LANDING.SETTLE_HOLD_S) {
+      this.finishLanding('stick');
+      return;
+    }
+
+    const passedBay = this.ship.y < bayBackY - 36;
+    if (passedBay || this.landingElapsed >= LANDING.WINDOW_S) this.finishLanding('skip');
+  }
+
+  private landingDistance(): number {
+    return this.trackBuilder.layout.trackLength + Phaser.Math.Clamp(
+      this.trackBuilder.layout.finishY - this.ship.y,
+      0,
+      260,
+    );
+  }
+
+  private finishLanding(outcome: Landing): void {
+    const terminalTime = this.elapsed + this.landingElapsed;
+    if (outcome !== 'skip') {
+      this.runTelemetry.ensureLandingTerminal(
+        terminalTime,
+        this.ship.x - this.trackBuilder.layout.telemetryOriginX,
+        this.landingDistance(),
+      );
+    }
+    this.runTelemetry.resolveLanding(outcome);
+    this.landingOutcome = outcome;
     this.state = 'finished';
     this.vx = 0;
     this.vy = 0;
-    this.audioHooks.play('finish');
+    if (outcome === 'stick') {
+      this.statusReadout.setText('PERFECT LANDING  //  −2.50s');
+      this.cameras.main.flash(120, 0, 212, 255, false);
+    } else if (outcome === 'crash') {
+      this.statusReadout.setText('HARD CONTACT  //  +3.00s');
+      this.cameras.main.shake(140, 0.008);
+      this.cameras.main.flash(100, 255, 71, 87, false);
+    } else {
+      this.statusReadout.setText('FLY-BY  //  NEUTRAL');
+    }
     void this.completeRun(false);
   }
 
@@ -723,6 +844,7 @@ export class Game extends Phaser.Scene {
       gatesHit: this.gatesHit,
       hullRemaining: Math.max(0, this.hullMax - this.wallScrapes),
       hullMax: this.hullMax,
+      landing: dnf ? 'skip' : this.landingOutcome,
       dnf,
     });
     this.pendingSubmission = { runId: this.runId, submission };
@@ -809,7 +931,7 @@ export class Game extends Phaser.Scene {
         label: result.isFirstRun ? 'FIRST RUN' : 'BEST',
         timeSeconds: result.finalTime,
         route: submission.route,
-        landing: submission.landing,
+        landing: result.landing,
         medal,
         rivalsDown: 'rivalry' in result ? result.rivalry.rivalsDownToday : 0,
         wraithSlayer: 'rivalry' in result && result.rivalry.wraithSlayer,
@@ -937,6 +1059,9 @@ export class Game extends Phaser.Scene {
     this.vy = -70;
     this.scrapeIFrames = 0;
     this.boostTimer = 0;
+    this.landingElapsed = 0;
+    this.landingSettledTime = 0;
+    this.landingOutcome = 'skip';
     this.routeChoices = [];
     this.gatesHit = 0;
     this.checkpointsRecorded = 0;

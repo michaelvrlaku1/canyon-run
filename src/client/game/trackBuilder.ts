@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import type { Route, SectorDef } from '../../shared/api';
+import { LANDING } from '../../shared/constants';
 
 export type BranchChoice = 'L' | 'R';
 
@@ -262,6 +263,40 @@ export class TrackBuilder {
       finishCenter + finishHalf,
       this.layout.finishY,
     );
+
+    const bayMouthY = this.layout.finishY - LANDING.BAY_MOUTH_OFFSET;
+    const bayBackY = this.layout.finishY - LANDING.BAY_LENGTH;
+    track.fillStyle(0x0e1526, 1).fillRect(
+      finishCenter - LANDING.BAY_HALF_WIDTH,
+      bayBackY,
+      LANDING.BAY_HALF_WIDTH * 2,
+      bayMouthY - bayBackY,
+    );
+    track.lineStyle(7, 0x111a2f, 1)
+      .lineBetween(finishCenter - LANDING.BAY_HALF_WIDTH, bayMouthY, finishCenter - LANDING.BAY_HALF_WIDTH, bayBackY)
+      .lineBetween(finishCenter + LANDING.BAY_HALF_WIDTH, bayMouthY, finishCenter + LANDING.BAY_HALF_WIDTH, bayBackY);
+    track.lineStyle(2, CYAN, 0.85)
+      .lineBetween(finishCenter - LANDING.BAY_HALF_WIDTH, bayMouthY, finishCenter - LANDING.BAY_HALF_WIDTH, bayBackY)
+      .lineBetween(finishCenter + LANDING.BAY_HALF_WIDTH, bayMouthY, finishCenter + LANDING.BAY_HALF_WIDTH, bayBackY);
+    track.lineStyle(6, AMBER, 0.95).lineBetween(
+      finishCenter - LANDING.BAY_HALF_WIDTH,
+      bayBackY,
+      finishCenter + LANDING.BAY_HALF_WIDTH,
+      bayBackY,
+    );
+    track.lineStyle(2, CYAN, 0.7).strokeCircle(finishCenter, bayBackY + 38, 22);
+    track.lineStyle(2, AMBER, 0.9).strokeCircle(finishCenter, bayBackY + 38, 8);
+    this.scene.add
+      .text(finishCenter, this.layout.finishY + 28, '◆ DOCK  −2.5s    – FLY-BY', {
+        fontFamily: '"Chakra Petch", "Arial Narrow", monospace',
+        fontSize: '12px',
+        fontStyle: 'bold',
+        color: '#FFB300',
+        stroke: '#0A0E1A',
+        strokeThickness: 5,
+      })
+      .setOrigin(0.5)
+      .setDepth(5);
 
     for (const fork of this.layout.forks) {
       track

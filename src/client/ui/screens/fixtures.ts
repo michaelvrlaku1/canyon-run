@@ -97,6 +97,7 @@ export const MOCK_SQUADRON_NEMESIS: Nemesis = {
 
 export const MOCK_SUBMIT: SubmitRunResponse = {
   finalTime: 31.10,
+  landing: 'stick',
   runScore: 742,
   dailyCAI: 812,
   isFirstRun: false,

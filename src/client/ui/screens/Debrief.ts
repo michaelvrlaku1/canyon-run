@@ -27,12 +27,18 @@ export class Debrief extends Phaser.Scene {
     // FIRST RUN | BEST label + final time.
     this.text(190, 108, runLabel(run), 16, COLOR.amber, 'bold').setOrigin(0.5);
     this.text(190, 150, `${run.finalTime.toFixed(2)}s`, 44, COLOR.text, 'bold').setOrigin(0.5);
+    const landingLine = run.landing === 'stick'
+      ? '◆ PERFECT LANDING  −2.50s'
+      : run.landing === 'crash'
+        ? '✕ HARD CONTACT  +3.00s'
+        : '– FLY-BY  ±0.00s';
+    this.text(190, 184, landingLine, 11, run.landing === 'crash' ? COLOR.red : COLOR.cyan, 'bold').setOrigin(0.5);
 
     // Nemesis line, verbatim (SPEC §3.1).
     const line = nemesisLine(nemesis);
-    if (line) this.text(190, 200, line, 13, COLOR.amber, 'bold').setOrigin(0.5);
+    if (line) this.text(190, 208, line, 13, COLOR.amber, 'bold').setOrigin(0.5);
     if ('rank' in run) {
-      this.text(190, 224, `RANK  //  ${run.rank}`, 11, COLOR.cyan, 'bold').setOrigin(0.5);
+      this.text(190, 230, `RANK  //  ${run.rank}`, 11, COLOR.cyan, 'bold').setOrigin(0.5);
     }
 
     // Medal / near-miss (SPEC §5).

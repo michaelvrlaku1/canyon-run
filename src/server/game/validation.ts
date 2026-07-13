@@ -1,4 +1,5 @@
 import type { RunSubmission, SectorDef } from './types';
+import { LANDING } from '../../shared/constants';
 
 export class RunRejected extends Error {}
 
@@ -82,25 +83,29 @@ export function validateAndScore(input: RunSubmission, sector: SectorDef) {
 
   const postFinish = input.telemetry.filter(([time]) => time > metrics.rawTime + 0.05);
   if (input.landing === 'stick') {
-    if (postFinish.length < 2 || previousTime > metrics.rawTime + 4.05 || previousD > route.pathLength + 260) {
+    if (postFinish.length < 2 || previousTime > metrics.rawTime + LANDING.WINDOW_S + 0.05 || previousD > route.pathLength + 260) {
       throw new RunRejected('Landing telemetry cannot prove a stick');
     }
     const a = input.telemetry.at(-2)!;
     const b = input.telemetry.at(-1)!;
-    if (Math.hypot(b[1] - a[1], b[2] - a[2]) / (b[0] - a[0]) >= 20) {
+    if (Math.hypot(b[1] - a[1], b[2] - a[2]) / (b[0] - a[0]) >= LANDING.STICK_MAX_SPEED) {
       throw new RunRejected('Landing stop speed is too high');
     }
   } else if (input.landing === 'crash') {
     const hardContact = postFinish.some((point, index) => {
       const prior = index === 0 ? finishPoint! : postFinish[index - 1]!;
-      return Math.hypot(point[1] - prior[1], point[2] - prior[2]) / (point[0] - prior[0]) > 40;
+      return Math.hypot(point[1] - prior[1], point[2] - prior[2]) / (point[0] - prior[0]) > LANDING.CRASH_MIN_SPEED;
     });
     if (!hardContact) throw new RunRejected('Landing telemetry cannot prove hard contact');
   } else if (postFinish.length > 1) {
     throw new RunRejected('Fly-by telemetry is inconsistent');
   }
 
-  const modifier = input.landing === 'stick' ? -2.5 : input.landing === 'crash' ? 3 : 0;
+  const modifier = input.landing === 'stick'
+    ? -LANDING.STICK_BONUS_S
+    : input.landing === 'crash'
+      ? LANDING.CRASH_PENALTY_S
+      : 0;
   const finalTime = Number((metrics.rawTime + modifier).toFixed(3));
   const gold = route.parTime * 0.91;
   if (!metrics.dnf && finalTime < gold * 0.6) {
