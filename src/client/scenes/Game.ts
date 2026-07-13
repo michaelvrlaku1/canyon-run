@@ -716,6 +716,7 @@ export class Game extends Phaser.Scene {
   }
 
   private async completeRun(dnf: boolean): Promise<void> {
+    if (dnf) this.completeDnfRoute();
     const submission = this.runTelemetry.assemble(this.currentSector, {
       rawTime: this.elapsed,
       finishX: this.ship.x - this.trackBuilder.layout.telemetryOriginX,
@@ -820,11 +821,7 @@ export class Game extends Phaser.Scene {
       run: result,
       medal,
       nemesis: 'nemesis' in result ? result.nemesis : null,
-      onRetry: () => {
-        this.debriefOpen = false;
-        this.scene.stop('Debrief');
-        this.attemptRetry();
-      },
+      onRetry: () => this.retryFromDebrief(),
       onShare: () => void shareResultCard(buildCard()),
       onExportGhost: () => void this.exportGhostCard(buildCard),
       ...('routeReport' in result
@@ -841,6 +838,23 @@ export class Game extends Phaser.Scene {
         : {}),
     });
     this.scene.bringToTop('Debrief');
+  }
+
+  private completeDnfRoute(): void {
+    const defaults = this.trackBuilder.layout.submissionRoute.split('-') as BranchChoice[];
+    this.trackBuilder.layout.forks.forEach((_fork, index) => {
+      if (this.routeChoices[index]) return;
+      const choice = defaults[index] ?? 'L';
+      this.routeChoices[index] = choice;
+      this.runTelemetry.recordRoute(index, choice);
+    });
+  }
+
+  private retryFromDebrief(): void {
+    if (this.submissionInFlight) return;
+    this.debriefOpen = false;
+    this.scene.stop('Debrief');
+    this.resetRun();
   }
 
   private medalForResult(result: SubmitRunResponse, dnf: boolean): ResultCardMedal {
