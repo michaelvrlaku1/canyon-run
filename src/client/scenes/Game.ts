@@ -2,6 +2,12 @@ import Phaser from 'phaser';
 import type { DailyResponse, Landing, RunSubmission, SectorDef, SubmitRunResponse } from '../../shared/api';
 import { GAME, LANDING, PHYSICS } from '../../shared/constants';
 import { sessionAudio } from '../game/audioHooks';
+import {
+  MAX_VISIBLE_SQUADRON_GHOSTS,
+  SQUADRON_GHOST_LOAD_KEY,
+  type LoadedSquadronGhost,
+  type SquadronGhostLoad,
+} from '../game/ghostRace';
 import { authoredDailySector } from '../game/localTestSector';
 import { RunTelemetryRecorder } from '../game/runTelemetry';
 import { exportGhost, submitRun } from '../net/api';
@@ -42,6 +48,9 @@ type PendingSubmission = {
   runId: number;
   submission: RunSubmission;
 };
+type RenderedSquadronGhost = LoadedSquadronGhost & {
+  visual: Phaser.GameObjects.Container;
+};
 
 /** Day 1 feel track: deliberately fixed, hand-shaped, and free of generated content. */
 export class Game extends Phaser.Scene {
@@ -54,6 +63,7 @@ export class Game extends Phaser.Scene {
   private diamondForks: DiamondFork[] = [];
   private routeChoices: BranchChoice[] = [];
   private floatingElements: FloatingElement[] = [];
+  private squadronGhosts: RenderedSquadronGhost[] = [];
   private audioHooks = sessionAudio;
   private runTelemetry = new RunTelemetryRecorder();
   private gatesHit = 0;
@@ -199,6 +209,7 @@ export class Game extends Phaser.Scene {
     this.createShip();
     this.createHud();
     this.bindControls();
+    void this.attachSquadronGhosts();
 
     this.cameras.main.startFollow(this.ship, true, 0.16, 0.16, 0, 115);
     this.ready = true;
@@ -212,6 +223,7 @@ export class Game extends Phaser.Scene {
     this.updateSparks(dt);
 
     if (this.state === 'landing') {
+      this.updateSquadronGhosts(this.elapsed);
       this.updateLanding(dt);
       return;
     }
@@ -225,6 +237,7 @@ export class Game extends Phaser.Scene {
       this.trackBuilder.layout.trackLength,
     );
     this.elapsed += dt;
+    this.updateSquadronGhosts(this.elapsed);
     this.scrapeIFrames = Math.max(0, this.scrapeIFrames - dt);
     this.wallNearMissCooldown = Math.max(0, this.wallNearMissCooldown - dt);
     this.boostTimer = Math.max(0, Math.min(BOOST_T, this.boostTimer - dt));
@@ -347,6 +360,64 @@ export class Game extends Phaser.Scene {
     this.ship.fillTriangle(0, -17, 10, 12, 0, 8);
     this.ship.lineStyle(2, 0xe8f1ff, 0.9).strokeTriangle(0, -17, -10, 12, 10, 12);
     this.ship.fillStyle(AMBER, 1).fillTriangle(-4, 12, 4, 12, 0, 24);
+  }
+
+  private async attachSquadronGhosts(): Promise<void> {
+    const load = this.registry.get(SQUADRON_GHOST_LOAD_KEY) as SquadronGhostLoad | undefined;
+    if (!load || load.date !== this.currentSector.date) return;
+    const ghosts = await load.promise;
+    if (!this.scene.isActive() || load.date !== this.currentSector.date) return;
+
+    this.squadronGhosts = ghosts.map((ghost) => ({
+      ...ghost,
+      visual: this.createSquadronGhostVisual(),
+    }));
+    this.updateSquadronGhosts(this.elapsed);
+  }
+
+  private createSquadronGhostVisual(): Phaser.GameObjects.Container {
+    const ship = this.add.graphics();
+    ship.fillStyle(AMBER, 0.45);
+    ship.fillTriangle(0, -14, -8, 10, 0, 6);
+    ship.fillTriangle(0, -14, 8, 10, 0, 6);
+    ship.lineStyle(1.5, AMBER, 0.9).strokeTriangle(0, -14, -8, 10, 8, 10);
+    const marker = this.add
+      .text(0, -27, '◇', {
+        fontFamily: '"Chakra Petch", "Arial Narrow", monospace',
+        fontSize: '11px',
+        fontStyle: 'bold',
+        color: '#FFB300',
+      })
+      .setOrigin(0.5);
+    return this.add.container(0, 0, [ship, marker]).setAlpha(0.4).setDepth(2.7).setVisible(false);
+  }
+
+  private updateSquadronGhosts(elapsed: number): void {
+    if (this.squadronGhosts.length === 0) return;
+    const playerDistance = this.trackBuilder.startY - this.ship.y;
+    const samples = this.squadronGhosts.map((ghost) => ({
+      ghost,
+      sample: ghost.replay.positionAt(elapsed),
+    }));
+    const visible = new Set(
+      samples
+        .filter(({ sample }) => !sample.finished)
+        .sort(
+          (a, b) =>
+            Math.abs(a.sample.d - playerDistance) - Math.abs(b.sample.d - playerDistance),
+        )
+        .slice(0, MAX_VISIBLE_SQUADRON_GHOSTS)
+        .map(({ ghost }) => ghost),
+    );
+
+    for (const { ghost, sample } of samples) {
+      ghost.visual
+        .setPosition(
+          sample.x + this.trackBuilder.layout.telemetryOriginX,
+          this.trackBuilder.startY - sample.d,
+        )
+        .setVisible(visible.has(ghost));
+    }
   }
 
   private createSparkPool(): void {
@@ -1209,6 +1280,7 @@ export class Game extends Phaser.Scene {
       .setRotation(0)
       .setAlpha(1)
       .setVisible(true);
+    this.updateSquadronGhosts(0);
     this.runTelemetry.reset(this.ship.x - this.trackBuilder.layout.telemetryOriginX);
     if (this.diamondForks.length === 0) {
       const choices = this.trackBuilder.layout.submissionRoute.split('-') as BranchChoice[];

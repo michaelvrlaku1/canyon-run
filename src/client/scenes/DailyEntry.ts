@@ -1,6 +1,11 @@
 import Phaser from 'phaser';
 import type { DailyResponse, LeaderboardResponse, Nemesis } from '../../shared/api';
 import { sessionAudio } from '../game/audioHooks';
+import {
+  loadSquadronGhosts,
+  SQUADRON_GHOST_LOAD_KEY,
+  type SquadronGhostLoad,
+} from '../game/ghostRace';
 import { getDaily, getLeaderboard, vote } from '../net/api';
 import { MOCK_YESTERDAY } from '../ui/screens/fixtures';
 import type { SectorBoardConfig } from '../ui/screens/viewModels';
@@ -93,6 +98,13 @@ export class DailyEntry extends Phaser.Scene {
   }
 
   private startSectorBoard(daily: DailyResponse, boards: LiveBoards): void {
+    const existing = this.registry.get(SQUADRON_GHOST_LOAD_KEY) as SquadronGhostLoad | undefined;
+    if (!existing || existing.date !== daily.date) {
+      this.registry.set(SQUADRON_GHOST_LOAD_KEY, {
+        date: daily.date,
+        promise: loadSquadronGhosts(daily),
+      } satisfies SquadronGhostLoad);
+    }
     const config: SectorBoardConfig = {
       daily,
       board: boards.best,
