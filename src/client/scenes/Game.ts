@@ -543,7 +543,7 @@ export class Game extends Phaser.Scene {
     r: number,
     g: number,
     b: number,
-    minGapMs = 250,
+    minGapMs = 600,
   ): void {
     const now = this.time.now;
     if (now - this.lastFlashAt < minGapMs) return;
