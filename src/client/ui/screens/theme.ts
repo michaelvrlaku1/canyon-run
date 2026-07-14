@@ -9,13 +9,50 @@ export const COLOR = {
   text: '#E8F1FF',
   muted: '#7E93B8',
   dim: '#4A5B7A',
+  green: '#4ADE80',
+  panelHi: '#141D33',
+  panelLo: '#0B1120',
+  youTint: '#2A2410',
 } as const;
 
 export const FONT = '"Chakra Petch", "Arial Narrow", monospace';
 
+export const TYPE = {
+  hero: { size: 44, weight: 700 },
+  section: { size: 16, weight: 700 },
+  row: { size: 12, weight: 500 },
+  label: { size: 10, weight: 600, tracking: 0.2, caps: true },
+  meta: { size: 9, weight: 600, caps: true },
+} as const;
+
+export type TypeStep = keyof typeof TYPE;
+
+export function textStyle(step: TypeStep, color: string, weight: number = TYPE[step].weight): {
+  fontFamily: string;
+  fontSize: string;
+  fontStyle: string;
+  color: string;
+  letterSpacing: number;
+} {
+  const token = TYPE[step];
+  const tracking = 'tracking' in token ? token.tracking : 0.08;
+  return {
+    fontFamily: FONT,
+    fontSize: `${token.size}px`,
+    fontStyle: weight >= 700 ? 'bold' : 'normal',
+    color,
+    letterSpacing: Math.round(token.size * tracking),
+  };
+}
+
 export const VIEW = { W: 380, H: 600 } as const;
 export const SCREEN_GUTTER = 14;
 export const SAFE_WIDTH = VIEW.W - SCREEN_GUTTER * 2;
+export const RADIUS = 12;
+export const PANEL_PAD = 12;
+export const ROW_H = 26;
+export const HAIRLINE = { color: 0x00d4ff, alpha: 0.16 } as const;
+export const DIVIDER = { color: 0x7e93b8, alpha: 0.09 } as const;
 
 /**
  * Keep dynamic one-line labels inside the 380px safe area. Chakra Petch's

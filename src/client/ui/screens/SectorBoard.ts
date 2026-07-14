@@ -1,24 +1,28 @@
-// src/client/ui/screens/SectorBoard.ts — SPEC §9 S2 (home). Phaser scene that
-// renders the sector plate, a live UTC countdown, the BEST TIME board with the
-// Phantom Squadron interleaved and marked, a nemesis chip, and an IGNITION
-// button. Rendered from mock fixtures; every button takes an injected callback.
+// src/client/ui/screens/SectorBoard.ts — SPEC §9 S2 (home). Elevated board
+// surface with the sacred First Run state and a compact BEST TIME preview.
 import Phaser from 'phaser';
 import { sessionAudio } from '../../game/audioHooks';
-import { COLOR, fitSingleLineFontSize, FONT, SAFE_WIDTH, VIEW } from './theme';
+import { renderLeaderboardHeader, renderLeaderboardRow } from './LeaderboardGrid';
+import { renderPanel } from './panel';
+import { COLOR, PANEL_PAD, SAFE_WIDTH, textStyle, type TypeStep, VIEW } from './theme';
 import { renderTomorrowPanel } from './TomorrowPanel';
 import { renderYesterdayPanel } from './YesterdayPanel';
 import {
+  firstRunChipState,
   formatCountdown,
-  landingIcon,
-  markCallsign,
+  landingCell,
   msUntilNextUtcSector,
   nemesisChip,
   sectorClockState,
   sectorHeader,
+  truncateWithEllipsis,
   type SectorBoardConfig,
 } from './viewModels';
 
-const MAX_ROWS = 5;
+const PANEL_X = 14;
+const PANEL_W = 352;
+const INNER_X = PANEL_X + PANEL_PAD;
+const INNER_W = PANEL_W - PANEL_PAD * 2;
 
 export class SectorBoard extends Phaser.Scene {
   private config!: SectorBoardConfig;
@@ -36,21 +40,29 @@ export class SectorBoard extends Phaser.Scene {
   }
 
   create(): void {
-    const { daily, board, nemesis } = this.config;
+    const { daily, nemesis } = this.config;
     this.cameras.main.setBackgroundColor(COLOR.navy);
     this.input.once('pointerdown', () => sessionAudio.startMusic());
     this.input.keyboard?.once('keydown', () => sessionAudio.startMusic());
 
-    // Sector plate.
-    const header = sectorHeader(daily.sectorDef.code, daily.sectorDef.name);
-    this.text(14, 20, header, fitSingleLineFontSize(header, 20, SAFE_WIDTH, 15), COLOR.cyan, 'bold');
-    this.text(14, 48, `ELEMENTS: ${daily.sectorDef.elements.join(' · ')}`, 9, COLOR.muted);
+    // Sector hero plate: one calm cyan glow, top-lit depth, no looping motion.
+    renderPanel(this, PANEL_X, 12, PANEL_W, 66, { glowColor: 0x00d4ff, glowAlpha: 0.1 });
+    const header = truncateWithEllipsis(sectorHeader(daily.sectorDef.code, daily.sectorDef.name), 29);
+    this.text(INNER_X, 22, header, 'section', COLOR.cyan);
+    this.text(
+      INNER_X,
+      52,
+      `ELEMENTS: ${daily.sectorDef.elements.join(' · ')}`,
+      'meta',
+      COLOR.muted,
+    ).setWordWrapWidth(208);
 
-    // Live countdown to the next UTC sector.
+    // Live, server-aligned countdown. Text updates only; it never flashes.
     this.serverOffsetMs = Date.parse(daily.serverTime) - Date.now();
     this.remainingMs = msUntilNextUtcSector(daily.serverTime);
-    this.text(14, 74, 'NEXT SECTOR IN', 8, COLOR.muted);
-    this.countdownText = this.text(120, 70, formatCountdown(this.remainingMs), 15, COLOR.amber, 'bold');
+    this.text(340, 43, 'NEXT SECTOR', 'meta', COLOR.muted).setOrigin(1, 0);
+    this.countdownText = this.text(340, 55, formatCountdown(this.remainingMs), 'section', COLOR.amber)
+      .setOrigin(1, 0);
     this.time.addEvent({
       delay: 1000,
       loop: true,
@@ -66,66 +78,141 @@ export class SectorBoard extends Phaser.Scene {
       },
     });
 
-    // Nemesis chip.
     const chip = nemesisChip(nemesis);
     if (chip) {
-      this.add.rectangle(190, 104, 352, 22, 0x141d33, 1).setStrokeStyle(1, 0xff4757, 0.5);
-      this.text(190, 104, chip, 10, COLOR.red, 'bold').setOrigin(0.5);
+      renderPanel(this, PANEL_X, 84, PANEL_W, 20, { borderColor: 0xff4757, borderAlpha: 0.45 });
+      this.text(190, 94, chip, 'label', COLOR.red).setOrigin(0.5);
     }
 
-    // BEST TIME board — squadron interleaved and visually marked.
-    this.text(14, 128, 'BEST TIME', 10, COLOR.muted, 'bold');
-    this.add.rectangle(190, 146, 352, 1, 0x00d4ff, 0.3).setOrigin(0.5);
-    board.rows.slice(0, MAX_ROWS).forEach((row, index) => {
-      const y = 160 + index * 26;
-      const own = board.ownRow?.userId === row.userId;
-      const color = own ? COLOR.cyan : row.isSquadron ? COLOR.dim : COLOR.text;
-      this.text(14, y, String(row.rank).padStart(2, ' '), 12, color);
-      const callsign = markCallsign(row.callsign ?? '—', row.isSquadron);
-      this.text(44, y, callsign, fitSingleLineFontSize(callsign, 12, 176, 9), color, own ? 'bold' : 'normal');
-      this.text(232, y, row.time !== undefined ? `${row.time.toFixed(2)}s` : '—', 12, color);
-      this.text(300, y, row.route ?? '', 11, color);
-      this.text(344, y, landingIcon(row.landing), 12, color);
-    });
+    this.renderFirstRunChip(daily.userDayState);
+    this.renderMiniBoard();
 
-    // Between-days layer (SPEC §6/§9): yesterday podium above, tomorrow tease +
-    // vote below. Rendered only when provided.
-    if (this.config.yesterday) renderYesterdayPanel(this, this.config.yesterday, 296);
-    if (this.config.tomorrow) renderTomorrowPanel(this, this.config.tomorrow, 392);
+    // Existing between-days surfaces keep their behavior and move only enough
+    // to make room for the denser shared mini-board.
+    if (this.config.yesterday) renderYesterdayPanel(this, this.config.yesterday, 312);
+    if (this.config.tomorrow) renderTomorrowPanel(this, this.config.tomorrow, 406);
 
-    // Retirement framing (SAUCE §6, copy only) — the Yesterday panel already
-    // carries "RETIRED", so only show this when that panel is absent.
     if (!this.config.yesterday) {
-      this.text(190, 520, `THE ${daily.sectorDef.name} RETIRES AT 00:00 UTC — FIRST RUNS ARE FOREVER.`, 8, COLOR.muted)
-        .setOrigin(0.5)
-        .setWordWrapWidth(352);
+      this.text(
+        190,
+        520,
+        `THE ${daily.sectorDef.name} RETIRES AT 00:00 UTC — FIRST RUNS ARE FOREVER.`,
+        'meta',
+        COLOR.muted,
+      ).setOrigin(0.5).setWordWrapWidth(SAFE_WIDTH);
     }
 
-    // IGNITION (primary, thumb-zone) + optional SHARE.
-    this.button(VIEW.W - 15, VIEW.H - 16, 'IGNITION', COLOR.navy, COLOR.cyan, this.config.onIgnition).setOrigin(1, 1);
+    // Existing thumb-zone positions are unchanged.
+    this.button(VIEW.W - 15, VIEW.H - 16, 'IGNITION', COLOR.navy, COLOR.cyan, this.config.onIgnition)
+      .setOrigin(1, 1);
     if (this.config.onShare) {
       this.button(15, VIEW.H - 16, 'SHARE', COLOR.text, '#1B2740', this.config.onShare).setOrigin(0, 1);
     }
   }
 
-  private text(x: number, y: number, value: string, size: number, color: string, style = 'normal'): Phaser.GameObjects.Text {
-    return this.add.text(x, y, value, {
-      fontFamily: FONT,
-      fontSize: `${size}px`,
-      fontStyle: style,
-      color,
-      letterSpacing: 1,
+  private renderFirstRunChip(userDayState: Record<string, string>): void {
+    const state = firstRunChipState(userDayState);
+    const locked = state.status === 'locked';
+    const accent = locked ? COLOR.green : COLOR.amber;
+    const accentHex = locked ? 0x4ade80 : 0xffb300;
+    renderPanel(this, PANEL_X, 110, PANEL_W, 54, { borderColor: accentHex, borderAlpha: 0.55 });
+    this.text(INNER_X, 121, locked ? 'FIRST RUN · LOCKED' : 'FIRST RUN · ONE SHOT', 'section', accent);
+    const landing = landingCell(state.landing);
+    if (locked) {
+      const time = this.text(INNER_X, 145, state.timeText ?? '—', 'meta', accent);
+      const landingX = INNER_X + time.width + 7;
+      if (landing.glyph) this.text(landingX, 145, landing.glyph, 'meta', landing.color);
+      this.text(landingX + (landing.glyph ? 16 : 0), 145, '— IMMUTABLE', 'meta', accent);
+    } else {
+      this.text(INNER_X, 145, 'NOT YET FLOWN — RECORDED FOREVER', 'meta', accent);
+    }
+    this.text(340, 123, '⚿', 'section', accent).setOrigin(1, 0);
+  }
+
+  private renderMiniBoard(): void {
+    const { board } = this.config;
+    renderPanel(this, PANEL_X, 171, PANEL_W, 132);
+    this.text(INNER_X, 179, 'BEST TIME', 'label', COLOR.muted);
+
+    this.text(354, 179, 'TOP 2 + YOU', 'meta', COLOR.dim).setOrigin(1, 0);
+    const fullBoard = this.text(354, 289, 'FULL BOARD ▸', 'label', COLOR.cyan).setOrigin(1, 0);
+    if (this.config.onOpenLeaderboards) {
+      fullBoard.setInteractive({ useHandCursor: true }).on('pointerdown', () => {
+        sessionAudio.play('uiTap');
+        this.press(fullBoard);
+        this.config.onOpenLeaderboards?.();
+      });
+    }
+
+    renderLeaderboardHeader(this, INNER_X, 202);
+    const topRows = board.rows
+      .filter((row) => row.userId !== board.ownRow?.userId)
+      .slice(0, 2);
+    const displayRows = board.ownRow ? [...topRows, board.ownRow] : topRows;
+    displayRows.forEach((row, index) => {
+      const targetY = 222 + index * 26;
+      const rendered = renderLeaderboardRow(this, row, targetY, {
+        innerX: INNER_X,
+        innerWidth: INNER_W,
+        isOwn: board.ownRow?.userId === row.userId,
+        ...(this.config.onLoadGhost ? { onLoadGhost: this.config.onLoadGhost } : {}),
+      });
+      rendered.setAlpha(0).setY(targetY + 8);
+      this.tweens.add({
+        targets: rendered,
+        alpha: row.isSquadron ? 0.7 : 1,
+        y: targetY,
+        duration: 500,
+        delay: index * 50,
+        ease: 'Sine.easeOut',
+      });
+    });
+
+    if (!board.ownRow) {
+      this.text(190, 276, '— FLY TODAY\'S SECTOR TO CLAIM YOUR ROW —', 'meta', COLOR.dim)
+        .setOrigin(0.5);
+    }
+  }
+
+  private text(
+    x: number,
+    y: number,
+    value: string,
+    step: TypeStep,
+    color: string,
+    weight?: number,
+  ): Phaser.GameObjects.Text {
+    return this.add.text(x, y, value, textStyle(step, color, weight));
+  }
+
+  private press(target: Phaser.GameObjects.Text): void {
+    this.tweens.add({
+      targets: target,
+      scaleX: 0.96,
+      scaleY: 0.96,
+      duration: 90,
+      yoyo: true,
+      ease: 'Sine.easeOut',
     });
   }
 
-  private button(x: number, y: number, value: string, color: string, bg: string, onClick: () => void): Phaser.GameObjects.Text {
-    return this.text(x, y, value, 15, color, 'bold')
+  private button(
+    x: number,
+    y: number,
+    value: string,
+    color: string,
+    bg: string,
+    onClick: () => void,
+  ): Phaser.GameObjects.Text {
+    const button = this.text(x, y, value, 'section', color)
       .setPadding(18, 13)
       .setBackgroundColor(bg)
-      .setInteractive({ useHandCursor: true })
-      .on('pointerdown', () => {
-        sessionAudio.play('uiTap');
-        onClick();
-      });
+      .setInteractive({ useHandCursor: true });
+    button.on('pointerdown', () => {
+      sessionAudio.play('uiTap');
+      this.press(button);
+      onClick();
+    });
+    return button;
   }
 }

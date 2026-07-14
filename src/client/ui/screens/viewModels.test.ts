@@ -7,6 +7,8 @@ import { describe, test } from 'node:test';
 import type { Nemesis } from '../../../shared/api';
 import {
   formatCountdown,
+  firstRunChipState,
+  landingCell,
   landingIcon,
   markCallsign,
   msUntilNextUtcSector,
@@ -15,6 +17,7 @@ import {
   nemesisLine,
   runLabel,
   sectorHeader,
+  truncateWithEllipsis,
 } from './viewModels';
 
 describe('countdown', () => {
@@ -85,6 +88,30 @@ describe('misc view models', () => {
     assert.equal(landingIcon('skip'), '–');
     assert.equal(landingIcon(undefined), '');
     assert.equal(landingIcon('bogus'), '');
+  });
+
+  test('landingCell maps semantic glyph colors', () => {
+    assert.deepEqual(landingCell('stick'), { glyph: '◆', color: '#4ADE80' });
+    assert.deepEqual(landingCell('crash'), { glyph: '✕', color: '#FF4757' });
+    assert.deepEqual(landingCell('skip'), { glyph: '–', color: '#4A5B7A' });
+    assert.deepEqual(landingCell(undefined), { glyph: '', color: '#4A5B7A' });
+  });
+
+  test('truncateWithEllipsis preserves short labels and clips long callsigns', () => {
+    assert.equal(truncateWithEllipsis('ALFA', 8), 'ALFA');
+    assert.equal(truncateWithEllipsis('EXTREMELY-LONG-PILOT', 10), 'EXTREMELY…');
+    assert.equal(truncateWithEllipsis('ALFA', 1), '…');
+    assert.equal(truncateWithEllipsis('ALFA', 0), '');
+  });
+
+  test('firstRunChipState maps not-flown and locked Redis day states', () => {
+    assert.deepEqual(firstRunChipState({}), { status: 'notflown' });
+    assert.deepEqual(firstRunChipState({ firstTime: '31.1', firstLanding: 'stick' }), {
+      status: 'locked',
+      timeText: '31.10s',
+      landing: 'stick',
+    });
+    assert.deepEqual(firstRunChipState({ firstTime: 'not-a-time' }), { status: 'notflown' });
   });
 
   test('sectorHeader composes the plate text', () => {

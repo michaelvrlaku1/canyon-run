@@ -10,6 +10,7 @@ import type {
 } from '../../../shared/api';
 import type { ResultCardMedal } from '../resultCard';
 import type { TomorrowConfig, YesterdayConfig } from './betweenDays';
+import { COLOR } from './theme';
 
 // ─── Screen configs (phaser-free so fixtures + tests can build them) ─────────
 
@@ -22,6 +23,8 @@ export type SectorBoardConfig = {
   onIgnition: () => void;
   onDayRollover?: () => void;
   onShare?: () => void;
+  onOpenLeaderboards?: () => void;
+  onLoadGhost?: (ghostRef: string) => void;
   tomorrow?: TomorrowConfig;
   yesterday?: YesterdayConfig;
 };
@@ -85,9 +88,42 @@ export function sectorClockState(sectorDate: string, serverNowISO: string): Sect
 
 const LANDING_ICON: Record<Landing, string> = { stick: '◆', crash: '✕', skip: '–' };
 
+export type LandingCell = { glyph: string; color: string };
+
+/** Unified landing glyph and semantic color for every board/result surface. */
+export function landingCell(landing: string | undefined): LandingCell {
+  if (landing === 'stick') return { glyph: LANDING_ICON.stick, color: COLOR.green };
+  if (landing === 'crash') return { glyph: LANDING_ICON.crash, color: COLOR.red };
+  if (landing === 'skip') return { glyph: LANDING_ICON.skip, color: COLOR.dim };
+  return { glyph: '', color: COLOR.dim };
+}
+
 /** Leaderboard landing icon; blank for an unknown/missing value. */
 export function landingIcon(landing: string | undefined): string {
-  return landing && landing in LANDING_ICON ? LANDING_ICON[landing as Landing] : '';
+  return landingCell(landing).glyph;
+}
+
+export function truncateWithEllipsis(value: string, maxLength: number): string {
+  if (maxLength <= 0) return '';
+  if (value.length <= maxLength) return value;
+  if (maxLength === 1) return '…';
+  return `${value.slice(0, maxLength - 1)}…`;
+}
+
+export type FirstRunChipState = {
+  status: 'notflown' | 'locked';
+  timeText?: string;
+  landing?: string;
+};
+
+export function firstRunChipState(userDayState: Record<string, string>): FirstRunChipState {
+  const firstTime = Number(userDayState.firstTime);
+  if (!Number.isFinite(firstTime) || firstTime <= 0) return { status: 'notflown' };
+  return {
+    status: 'locked',
+    timeText: `${firstTime.toFixed(2)}s`,
+    ...(userDayState.firstLanding ? { landing: userDayState.firstLanding } : {}),
+  };
 }
 
 // ─── Nemesis (SPEC §3.1) ─────────────────────────────────────────────────────

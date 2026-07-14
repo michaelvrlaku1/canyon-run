@@ -53,7 +53,14 @@ export const MOCK_DAILY: DailyResponse = {
   date: '2026-07-13',
   serverTime: '2026-07-13T16:17:47.000Z', // → NEXT SECTOR IN 07:42:13
   sectorDef: MOCK_SECTOR,
-  userDayState: { bestTime: '31.10', bestRoute: 'L-R', bestLanding: 'stick', runs: '4' },
+  userDayState: {
+    firstTime: '31.15',
+    firstLanding: 'stick',
+    bestTime: '31.10',
+    bestRoute: 'L-R',
+    bestLanding: 'stick',
+    runs: '4',
+  },
   profile: { callsign: 'ALFA', cumulativeCAI: '2680', rank: 'Lieutenant', streak: '4', firstWave: 'true' },
   voteState: { optionA: 'DRIFT_ICE', optionB: 'BLACKOUT', countA: '128', countB: '92' },
   podiumGhostRefs: [{ userId: 't2_alfa', ghostRef: 'ghost:pb:t2_alfa' }],
