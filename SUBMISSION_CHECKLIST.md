@@ -12,7 +12,8 @@
 ## T-1 (Tuesday night) — pre-flight so Wednesday is calm
 
 - [ ] **M** — Final green bar: `npm run type-check && npm run lint && npm run test && npm run build` — paste output, all four green.
-- [ ] **M/R** — Audio installed and audible on a real phone (music + 5 SFX). Ghosts render on-track.
+- [ ] **M/R** — Audio (music + 5 SFX) is committed in-repo and wired — **phone-verify the mix is audible** (not just present). Ghosts render on-track.
+- [ ] **M** — Confirm **calm motion only** on the boards: no strobe/blinking (fixed) — one-time load animation + smooth countdown, nothing looping except the optional Ignition breathe.
 - [ ] **M** — Phone-verify the full loop once end-to-end (RIAN_TEST_SCRIPT Beats 1–8), zero P0 flags.
 - [ ] **CC** — Confirm launch kit committed: `DEVPOST_DRAFT.md`, `LAUNCH_COMMENTS.md`, `SUBREDDIT_COPY.md`, `VIDEO_SHOTLIST.md`, `APP_LISTING.md`, `RIAN_TEST_SCRIPT.md`.
 - [ ] **M** — Devpost account ready; hackathon submission form located and previewed.

@@ -55,7 +55,7 @@ Racing games usually isolate you against a clock. We asked: what if the clock we
 ## Accomplishments we're proud of
 
 - A game that is **feature-complete with the full return loop on one screen**: yesterday's podium → today's race → tomorrow's vote.
-- **98 tests passing**, type-clean, lint-clean, deterministic build.
+- **103 tests passing**, type-clean, lint-clean, deterministic build.
 - Real drift feel that survived a phone playtest, plus instant retry that actually hits its <1s budget.
 - A Result Card share format (the "Wordle move") that turns every finished run into a comment-feed advertisement with a playable ghost code attached.
 
