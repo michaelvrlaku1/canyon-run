@@ -356,11 +356,26 @@ export class Game extends Phaser.Scene {
 
   private createShip(): void {
     this.ship = this.add.graphics().setDepth(4);
-    this.ship.fillStyle(CYAN, 1);
+    this.drawShip(false);
+  }
+
+  private drawShip(damaged: boolean): void {
+    const hullColor = damaged ? RED : CYAN;
+    const outlineColor = damaged ? RED : 0xe8f1ff;
+    this.ship.clear();
+    this.ship.fillStyle(hullColor, 1);
     this.ship.fillTriangle(0, -17, -10, 12, 0, 8);
     this.ship.fillTriangle(0, -17, 10, 12, 0, 8);
-    this.ship.lineStyle(2, 0xe8f1ff, 0.9).strokeTriangle(0, -17, -10, 12, 10, 12);
-    this.ship.fillStyle(AMBER, 1).fillTriangle(-4, 12, 4, 12, 0, 24);
+    this.ship.lineStyle(2, outlineColor, 0.95).strokeTriangle(0, -17, -10, 12, 10, 12);
+    this.ship.fillStyle(damaged ? RED : AMBER, 1).fillTriangle(-4, 12, 4, 12, 0, 24);
+  }
+
+  private showShipDamageTint(): void {
+    const runId = this.runId;
+    this.drawShip(true);
+    this.time.delayedCall(120, () => {
+      if (runId === this.runId) this.drawShip(false);
+    });
   }
 
   private async attachSquadronGhosts(): Promise<void> {
@@ -593,7 +608,7 @@ export class Game extends Phaser.Scene {
     this.audioHooks.play('scrape');
     this.spawnSparks(side);
     this.cameras.main.shake(110, 0.006);
-    this.guardedFlash(65, 255, 71, 87);
+    this.showShipDamageTint();
     this.hullReadout.setColor('#FFFFFF');
     this.time.delayedCall(90, () => this.hullReadout.setColor('#00D4FF'));
 
@@ -740,7 +755,6 @@ export class Game extends Phaser.Scene {
         this.hull = Math.min(this.hullMax, this.hull + 1);
         this.audioHooks.play('repair');
         this.spawnRepairBurst(element.x, element.y);
-        this.guardedFlash(90, 255, 179, 0);
         this.hullReadout.setColor('#FFFFFF');
         this.statusReadout.setText('HULL RESTORED');
         this.time.delayedCall(420, () => {
@@ -765,7 +779,7 @@ export class Game extends Phaser.Scene {
     this.audioHooks.play('scrape');
     this.spawnSparks(-side);
     this.cameras.main.shake(120, 0.007);
-    this.guardedFlash(70, 255, 71, 87);
+    this.showShipDamageTint();
     this.hullReadout.setColor('#FFFFFF');
     this.time.delayedCall(90, () => this.hullReadout.setColor('#00D4FF'));
 
@@ -776,7 +790,6 @@ export class Game extends Phaser.Scene {
     this.nearMisses += 1;
     this.audioHooks.play('nearMiss');
     this.nearMissFlash.setText(`CLOSE!  ×${this.nearMisses}`).setVisible(true);
-    this.guardedFlash(45, 255, 179, 0);
     const runId = this.runId;
     this.time.delayedCall(360, () => {
       if (runId === this.runId) this.nearMissFlash.setVisible(false);
@@ -1311,6 +1324,7 @@ export class Game extends Phaser.Scene {
       .setRotation(0)
       .setAlpha(1)
       .setVisible(true);
+    this.drawShip(false);
     this.updateSquadronGhosts(0);
     this.runTelemetry.reset(this.ship.x - this.trackBuilder.layout.telemetryOriginX);
     if (this.diamondForks.length === 0) {
