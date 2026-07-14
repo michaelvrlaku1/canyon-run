@@ -83,6 +83,10 @@ the map to them.
     screen halves to bank; A/D + arrows on desktop), wall-scrape damage (speed loss +
     hull pip + spark + shake, 3 scrapes = destroyed), finish timer, **instant retry**.
   - Tactical navy/cyan/amber UI.
+- ✅ **Music DONE:** `src/client/assets/audio/music.mp3` is installed and **playing in-game**
+  (wired through `audioHooks`, mute toggle honored). No longer a blocker.
+- ✅ **Ghost ships DONE:** squadron/PB/podium ghosts **render on-track** via `ghostReplay`
+  (amber ◇ ships race alongside on retry). No longer a blocker.
 - ✅ Shared foundation on `main`: `src/shared/{constants.ts, api.ts, names.ts}`.
 - ✅ Git: milestone committed (`88b13de merge: backend core into main`), optionally
   tagged `day1-complete`.
@@ -98,8 +102,9 @@ the map to them.
 
 **NOT STARTED (the content layer that makes it fun):**
 - Forks / multi-lane shortcuts (the core innovation) · elements/hazards · floating
-  powerups · daily-seed hookup on the client · all UI screens beyond the race · ghost
-  rendering on client · graphics upgrade · music.
+  powerups · daily-seed hookup on the client · all UI screens beyond the race ·
+  graphics upgrade.
+  *(Music and on-track ghost rendering are now DONE — see the DONE list above.)*
 
 ## 5. THE OPERATING RULES (follow these — they've kept the build clean)
 

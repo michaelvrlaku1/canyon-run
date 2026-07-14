@@ -100,7 +100,7 @@
 <header>
   <div class="eyebrow">Space Commander Studios · Mission Directive</div>
   <h1>Canyon Run <span class="thin">// Roadmap</span></h1>
-  <div class="sub">Reddit “Games with a Hook” · updated 2026-07-13 · commit e47c9b4 · four checks green</div>
+  <div class="sub">Reddit “Games with a Hook” · updated 2026-07-13 · launch kit committed · music + on-track ghosts cleared · four checks green</div>
   <div class="tminus" id="tminusBox">
     <span class="lbl">T-minus to submission</span>
     <span id="clock">--:--:--</span>
@@ -111,17 +111,19 @@
 <div class="strip">
   <div class="stat good"><b>98 / 98</b><span>Tests passing</span></div>
   <div class="stat good"><b>FEATURE-COMPLETE</b><span>Build status</span></div>
-  <div class="stat warn"><b>AUDIO FILES</b><span>Sole blocker</span></div>
+  <div class="stat warn"><b>5 SFX</b><span>Sole blocker</span></div>
   <div class="stat"><b>4 CATEGORIES</b><span>Prize eligibility</span></div>
 </div>
 
 <div class="blocker">
-  <h3>⚠ Blocker 0 — Audio files (content, not code)</h3>
-  <p>The engine is fully wired and silent only because no files exist in
-  <code>src/client/assets/audio/</code>. Generate the five essential SFX
-  (boost · scrape · crash · repair · finish) + confirm <code>music.mp3</code>
-  is in <code>~/Downloads</code>, then run the install one-liner in HANDOFF §6.
-  Owner: Mike / Rian. Everything else on this page is unblocked.</p>
+  <h3>⚠ Blocker 0 — SFX files (content, not code)</h3>
+  <p><b style="color:var(--green)">DONE:</b> <code>music.mp3</code> is installed in
+  <code>src/client/assets/audio/</code> and <b style="color:var(--green)">playing in-game</b>;
+  on-track ghost ships (amber ◇) are <b style="color:var(--green)">rendering via
+  ghostReplay</b>. Both cleared. &nbsp;<b style="color:var(--amber)">REMAINING:</b>
+  generate the five essential SFX (boost · scrape · crash · repair · finish) and drop
+  them in <code>src/client/assets/audio/</code> per HANDOFF §6. Owner: Mike / Rian.
+  Everything else on this page is unblocked.</p>
 </div>
 
 <h2>Mission Route</h2>
@@ -144,8 +146,9 @@
   <div class="sector hot">
     <div class="plate"><span class="code">Sector 02 · Active — Tonight → Tuesday</span><span class="name">Sound · Art · Proof</span></div>
     <ul class="tasks">
-      <li><span class="pip block">■</span>Install audio (music + 5 SFX) → hard-refresh → hear the game <span class="who">Mike / Rian</span></li>
-      <li><span class="pip todo">◇</span>Phone-verify ghosts: amber ◇ ships racing alongside, instant retry reset <span class="who">Mike</span></li>
+      <li class="muted"><span class="pip done">◆</span>Music installed + playing in-game · on-track ghost ships rendering — DONE <span class="who">Mike / Rian</span></li>
+      <li><span class="pip block">■</span>Install the 5 SFX (boost · scrape · crash · repair · finish) → hard-refresh → hear the full mix <span class="who">Mike / Rian</span></li>
+      <li><span class="pip todo">◇</span>Phone-verify on device: amber ◇ ghosts race alongside, instant retry reset holds <span class="who">Mike</span></li>
       <li><span class="pip todo">◇</span>Rian's 5 answers (confusion / best moment / broken / time+routes / return?) → #1 confusion becomes HowTo copy <span class="who">Rian</span></li>
       <li><span class="pip todo">◇</span>Art drop: ship, gates, backgrounds replace placeholders — the anti-“AI-slop” pass <span class="who">Rian → Codex</span></li>
       <li><span class="pip todo">◇</span>Verify Lane B docs committed: DEVPOST_DRAFT · LAUNCH_COMMENTS · SUBREDDIT_COPY · VIDEO_SHOTLIST <span class="who">Claude Code</span></li>
