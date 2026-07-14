@@ -3,9 +3,10 @@
 // SAUCE §6) and the Yesterday podium. Testable in node.
 //
 // NOTE: the Tomorrow *Vote widget* binds to the real, typed voteState/votedFor
-// from DailyResponse. The tease's tomorrow sectorCode + confirmedElement and
-// the entire Yesterday podium have NO server source yet (see YESTERDAY_DELTA in
-// YesterdayPanel.ts) — those fields are mock-fed here.
+// from DailyResponse, and the Yesterday podium binds to the live
+// DailyResponse.yesterdayPodium. The tease's tomorrow sectorCode +
+// confirmedElement have no server source yet and are mock-fed.
+import type { YesterdayPodiumEntry } from '../../../shared/api';
 
 // ─── Element display (SPEC §4 library, SAUCE §6 icons) ───────────────────────
 
@@ -40,20 +41,13 @@ export type TomorrowConfig = {
   onVote: (option: string) => void;
 };
 
-export type YesterdayPodiumRow = {
-  rank: number;
-  callsign: string;
-  time: number;
-  route: string;
-  landing: string;
-  isSquadron: boolean;
-};
-
 export type YesterdayConfig = {
-  sectorCode: string;
-  sectorName: string;
-  /** MOCK — no server field exposes this yet. */
-  podium: YesterdayPodiumRow[];
+  /** Yesterday's sector code/name are not part of DailyResponse; optional so the
+   *  panel can render a generic header from the live podium field alone. */
+  sectorCode?: string;
+  sectorName?: string;
+  /** Live from DailyResponse.yesterdayPodium (top-3). */
+  podium: YesterdayPodiumEntry[];
 };
 
 // ─── Tomorrow Tease (SAUCE §6) ───────────────────────────────────────────────

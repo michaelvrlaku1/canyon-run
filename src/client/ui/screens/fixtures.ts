@@ -61,6 +61,11 @@ export const MOCK_DAILY: DailyResponse = {
     { callsign: '◇ HALCYON-R', time_ms: 31_320, route: 'L-R', landing: 'skip', ghostRef: 'ghost:sqdn:2026-07-13:◇ HALCYON-R' },
     { callsign: '◇ WRAITH', time_ms: 28_010, route: 'R-L', landing: 'stick', ghostRef: 'ghost:sqdn:2026-07-13:◇ WRAITH' },
   ],
+  yesterdayPodium: [
+    { rank: 1, userId: 't2_night', callsign: 'NIGHTJAR', time: 29.02, route: 'L-R', landing: 'stick', ghostRef: 'ghost:pb:t2_night' },
+    { rank: 2, userId: 't2_alfa', callsign: 'ALFA', time: 30.55, route: 'L-R', landing: 'skip', ghostRef: 'ghost:pb:t2_alfa' },
+    { rank: 3, userId: 't2_vega', callsign: 'VEGA', time: 31.40, route: 'R-R', landing: 'crash', ghostRef: 'ghost:pb:t2_vega' },
+  ],
 };
 
 // BEST TIME board: humans + squadron interleaved by time (SAUCE §2.4).
@@ -129,14 +134,14 @@ export const MOCK_TOMORROW: TomorrowConfig = {
   onVote: (): void => {},
 };
 
-// ⚠ MOCK — no server field exposes yesterday's podium (see YesterdayPanel.ts).
+// Sample yesterday podium (shape matches the live DailyResponse.yesterdayPodium).
 export const MOCK_YESTERDAY: YesterdayConfig = {
   sectorCode: '2R',
   sectorName: 'BROKEN TOOTH PASS',
   podium: [
-    { rank: 1, callsign: '◇ WRAITH', time: 27.88, route: 'R-L', landing: 'stick', isSquadron: true },
-    { rank: 2, callsign: 'NIGHTJAR', time: 29.02, route: 'L-R', landing: 'stick', isSquadron: false },
-    { rank: 3, callsign: 'ALFA', time: 30.55, route: 'L-R', landing: 'skip', isSquadron: false },
+    { rank: 1, userId: 't2_night', callsign: 'NIGHTJAR', time: 29.02, route: 'L-R', landing: 'stick', ghostRef: 'ghost:pb:t2_night' },
+    { rank: 2, userId: 't2_alfa', callsign: 'ALFA', time: 30.55, route: 'L-R', landing: 'skip', ghostRef: 'ghost:pb:t2_alfa' },
+    { rank: 3, userId: 't2_vega', callsign: 'VEGA', time: 31.40, route: 'R-R', landing: 'crash', ghostRef: 'ghost:pb:t2_vega' },
   ],
 };
 
