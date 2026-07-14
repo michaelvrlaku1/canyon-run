@@ -110,12 +110,32 @@ describe('Canyon Run API integration', () => {
     assert.equal(crashResponse.finalTime, crash.rawMetrics.rawTime + 3);
   });
 
-  test('POST /submit-run rejects a forged impossible score', async () => {
-    const { app } = setup();
+  test('POST /submit-run rejects a forged impossible time', async () => {
+    const { app, redis } = setup();
     const daily = await json(await app.request('/daily'));
     const response = await app.request('/submit-run', { method: 'POST', body: JSON.stringify(telemetryFor(daily.sectorDef as SectorDef, true)), headers: { 'content-type': 'application/json' } });
     assert.equal(response.status, 400);
     assert.match(String((await json(response)).message), /impossible/i);
+    assert.equal(redis.zsets.get(keys.leaderboard('2026-07-13', 'best')), undefined);
+  });
+
+  test('POST /submit-run rejects telemetry tampered with an impossible position jump', async () => {
+    const { app, redis } = setup();
+    const daily = await json(await app.request('/daily'));
+    const submission = telemetryFor(daily.sectorDef as SectorDef);
+    const tamperedIndex = Math.floor(submission.telemetry.length / 2);
+    const point = submission.telemetry[tamperedIndex]!;
+    submission.telemetry[tamperedIndex] = [point[0], point[1] + 1_000, point[2]];
+
+    const response = await app.request('/submit-run', {
+      method: 'POST',
+      body: JSON.stringify(submission),
+      headers: { 'content-type': 'application/json' },
+    });
+
+    assert.equal(response.status, 400);
+    assert.match(String((await json(response)).message), /telemetry speed is impossible/i);
+    assert.equal(redis.zsets.get(keys.leaderboard('2026-07-13', 'best')), undefined);
   });
 
   test('POST /ghost/export and GET /ghost/:code round-trip a PB ghost', async () => {
