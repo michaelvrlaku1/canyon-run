@@ -68,7 +68,6 @@ export class Game extends Phaser.Scene {
   private runTelemetry = new RunTelemetryRecorder();
   private gatesHit = 0;
   private checkpointsRecorded = 0;
-  private wallScrapes = 0;
   private nearMisses = 0;
   private nearMissedElements = new Set<FloatingElement>();
   private wallNearMissArmed = false;
@@ -487,7 +486,11 @@ export class Game extends Phaser.Scene {
       .setStroke('#0A0E1A', 8)
       .setVisible(false)
       .setInteractive({ useHandCursor: true });
-    this.resultTime = fixedText(190, 286, '', 18).setOrigin(0.5).setVisible(false);
+    this.resultTime = fixedText(190, 286, '', 18)
+      .setOrigin(0.5)
+      .setAlign('center')
+      .setWordWrapWidth(340)
+      .setVisible(false);
     this.retryButton = fixedText(365, 580, '↻ RETRY', 15, '#0A0E1A')
       .setOrigin(1, 1)
       .setPadding(18, 13)
@@ -594,7 +597,6 @@ export class Game extends Phaser.Scene {
     this.vy *= 0.6;
     this.vx -= side * 28;
     this.hull -= 1;
-    this.wallScrapes += 1;
     this.runTelemetry.recordScrape(
       this.elapsed,
       this.ship.x - this.trackBuilder.layout.telemetryOriginX,
@@ -1058,7 +1060,7 @@ export class Game extends Phaser.Scene {
       rawTime: this.elapsed,
       finishX: this.ship.x - this.trackBuilder.layout.telemetryOriginX,
       gatesHit: this.gatesHit,
-      hullRemaining: Math.max(0, this.hullMax - this.wallScrapes),
+      hullRemaining: Math.max(0, this.hull),
       hullMax: this.hullMax,
       landing: dnf ? 'skip' : this.landingOutcome,
       dnf,
@@ -1326,7 +1328,6 @@ export class Game extends Phaser.Scene {
     this.routeChoices = [];
     this.gatesHit = 0;
     this.checkpointsRecorded = 0;
-    this.wallScrapes = 0;
     this.nearMisses = 0;
     this.nearMissedElements.clear();
     this.wallNearMissArmed = false;

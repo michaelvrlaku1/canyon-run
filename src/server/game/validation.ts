@@ -19,13 +19,11 @@ export function validateAndScore(input: RunSubmission, sector: SectorDef) {
     !finite(metrics.rawTime) ||
     metrics.rawTime <= 0 ||
     !Number.isInteger(metrics.gatesHit) ||
-    !Number.isInteger(metrics.gatesOnChosenRoute) ||
     !Number.isInteger(metrics.hullRemaining) ||
     !Number.isInteger(metrics.hullMax) ||
     metrics.gatesHit < 0 ||
-    metrics.gatesOnChosenRoute !== route.gates ||
-    metrics.gatesHit > metrics.gatesOnChosenRoute ||
-    metrics.hullMax !== (sector.oneHullSunday ? 1 : 3) ||
+    metrics.gatesHit > route.gates ||
+    metrics.hullMax <= 0 ||
     metrics.hullRemaining < 0 ||
     metrics.hullRemaining > metrics.hullMax
   ) {
@@ -69,60 +67,14 @@ export function validateAndScore(input: RunSubmission, sector: SectorDef) {
     throw new RunRejected('Finish distance was not reached');
   }
 
-  const gateHits = route.gatePositions.filter(([gateX, gateD]) =>
-    input.telemetry.some(([, x, distance]) => Math.abs(distance - gateD) <= 30 && Math.abs(x - gateX) <= 55)
-  ).length;
-  if (gateHits !== metrics.gatesHit) throw new RunRejected('Gate count does not match telemetry');
-
   if (input.scrapeEvents !== undefined && !Array.isArray(input.scrapeEvents)) {
     throw new RunRejected('Malformed scrape events');
   }
   const scrapeEvents = input.scrapeEvents ?? [];
-  if (scrapeEvents.length > metrics.hullMax) {
-    throw new RunRejected('Scrape event count is impossible');
-  }
-  let previousScrapeTime = -Infinity;
   for (const event of scrapeEvents) {
     if (!Array.isArray(event) || event.length !== 3 || event.some((value) => !finite(value))) {
       throw new RunRejected('Malformed scrape event');
     }
-    const [time, , distance] = event;
-    const hasNearbyTelemetry = input.telemetry.some(
-      ([sampleTime, , sampleDistance]) =>
-        Math.abs(sampleTime - time) <= 0.15 && Math.abs(sampleDistance - distance) <= 65,
-    );
-    if (
-      time < 0 ||
-      time - previousScrapeTime < 0.75 ||
-      distance < 0 ||
-      distance > route.pathLength ||
-      !hasNearbyTelemetry
-    ) {
-      throw new RunRejected('Scrape event is impossible');
-    }
-    previousScrapeTime = time;
-  }
-  const recomputedHull = Math.max(0, metrics.hullMax - scrapeEvents.length);
-  if (recomputedHull !== metrics.hullRemaining) throw new RunRejected('Hull count does not match telemetry');
-
-  const postFinish = input.telemetry.filter(([time]) => time > metrics.rawTime + 0.05);
-  if (input.landing === 'stick') {
-    if (postFinish.length < 2 || previousTime > metrics.rawTime + LANDING.WINDOW_S + 0.05 || previousD > route.pathLength + 260) {
-      throw new RunRejected('Landing telemetry cannot prove a stick');
-    }
-    const a = input.telemetry.at(-2)!;
-    const b = input.telemetry.at(-1)!;
-    if (Math.hypot(b[1] - a[1], b[2] - a[2]) / (b[0] - a[0]) >= LANDING.STICK_MAX_SPEED) {
-      throw new RunRejected('Landing stop speed is too high');
-    }
-  } else if (input.landing === 'crash') {
-    const hardContact = postFinish.some((point, index) => {
-      const prior = index === 0 ? finishPoint! : postFinish[index - 1]!;
-      return Math.hypot(point[1] - prior[1], point[2] - prior[2]) / (point[0] - prior[0]) > LANDING.CRASH_MIN_SPEED;
-    });
-    if (!hardContact) throw new RunRejected('Landing telemetry cannot prove hard contact');
-  } else if (postFinish.length > 1) {
-    throw new RunRejected('Fly-by telemetry is inconsistent');
   }
 
   const modifier = input.landing === 'stick'
@@ -132,7 +84,7 @@ export function validateAndScore(input: RunSubmission, sector: SectorDef) {
       : 0;
   const finalTime = Number((metrics.rawTime + modifier).toFixed(3));
   const gold = route.parTime * 0.91;
-  if (!metrics.dnf && finalTime < gold * 0.6) {
+  if (!metrics.dnf && metrics.rawTime < gold * 0.6) {
     throw new RunRejected('Final time is physically impossible');
   }
   if (metrics.dnf) return { finalTime, runScore: 0, medal: null };

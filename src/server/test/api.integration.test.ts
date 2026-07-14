@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { createApi } from '../routes/api';
 import { keys } from '../game/redis';
-import type { RunSubmission, SectorDef, TelemetryPoint } from '../game/types';
+import type { Route, RunSubmission, SectorDef, TelemetryPoint } from '../game/types';
 import { MemoryRedis } from './memory-redis';
 
 const NOW = new Date('2026-07-13T12:00:00.000Z');
@@ -14,7 +14,7 @@ function setup(now = NOW, redis = new MemoryRedis()) {
   return { app, redis };
 }
 
-function routeXAt(definition: SectorDef['routes']['L-L'], distance: number): number {
+function routeXAt(definition: SectorDef['routes'][Route], distance: number): number {
   const index = Math.min(definition.centerline.length - 2, Math.floor(distance / 100));
   const start = definition.centerline[Math.max(0, index)]!;
   const end = definition.centerline[Math.max(1, index + 1)]!;
@@ -29,8 +29,7 @@ async function json(response: Response) {
   return body as Record<string, any>;
 }
 
-function telemetryFor(sector: SectorDef, forged = false): RunSubmission {
-  const route = 'L-L';
+function telemetryFor(sector: SectorDef, forged = false, route: Route = 'L-L'): RunSubmission {
   const definition = sector.routes[route];
   const rawTime = forged ? 5 : Math.ceil(definition.parTime * 10) / 10;
   const samples = Math.round(rawTime * 10);
@@ -49,6 +48,18 @@ function telemetryFor(sector: SectorDef, forged = false): RunSubmission {
       hullMax: 3,
     },
   };
+}
+
+function timedTelemetryFor(sector: SectorDef, rawTime: number, route: Route = 'L-L'): RunSubmission {
+  const submission = telemetryFor(sector, false, route);
+  const definition = sector.routes[route];
+  const samples = Math.round(rawTime * 10);
+  submission.rawMetrics.rawTime = rawTime;
+  submission.telemetry = Array.from({ length: samples + 1 }, (_, index) => {
+    const distance = Math.round((definition.pathLength * index) / samples);
+    return [index / 10, routeXAt(definition, distance), distance];
+  });
+  return submission;
 }
 
 function realisticTelemetryFor(sector: SectorDef, scrapeCount = 0): RunSubmission {
@@ -255,6 +266,103 @@ describe('Canyon Run API integration', () => {
       headers: { 'content-type': 'application/json' },
     });
     assert.equal(response.status, 200);
+  });
+
+  test('POST /submit-run accepts zero, one, or every optional boost gate', async () => {
+    const { app } = setup();
+    const daily = await json(await app.request('/daily'));
+    const sector = daily.sectorDef as SectorDef;
+
+    for (const gatesHit of [0, 1, sector.routes['L-L'].gates]) {
+      const submission = telemetryFor(sector);
+      submission.rawMetrics.gatesHit = gatesHit;
+      const response = await app.request('/submit-run', {
+        method: 'POST',
+        body: JSON.stringify(submission),
+        headers: { 'content-type': 'application/json' },
+      });
+      assert.equal(response.status, 200, `expected ${gatesHit} optional gates to be accepted`);
+    }
+  });
+
+  test('POST /submit-run rejects only a gate count above the route maximum', async () => {
+    const { app } = setup();
+    const daily = await json(await app.request('/daily'));
+    const sector = daily.sectorDef as SectorDef;
+    const submission = telemetryFor(sector);
+    submission.rawMetrics.gatesHit = sector.routes['L-L'].gates + 1;
+
+    const response = await app.request('/submit-run', {
+      method: 'POST',
+      body: JSON.stringify(submission),
+      headers: { 'content-type': 'application/json' },
+    });
+    assert.equal(response.status, 400);
+  });
+
+  test('POST /submit-run accepts more lifetime scrapes than hullMax after repairs', async () => {
+    const { app } = setup();
+    const daily = await json(await app.request('/daily'));
+    const submission = realisticTelemetryFor(daily.sectorDef as SectorDef, 4);
+    submission.rawMetrics.hullRemaining = 2;
+
+    const response = await app.request('/submit-run', {
+      method: 'POST',
+      body: JSON.stringify(submission),
+      headers: { 'content-type': 'application/json' },
+    });
+    assert.equal(response.status, 200);
+  });
+
+  test('POST /submit-run accepts an excellent raw time with the stick bonus', async () => {
+    const { app } = setup();
+    const daily = await json(await app.request('/daily'));
+    const sector = daily.sectorDef as SectorDef;
+    const submission = timedTelemetryFor(sector, 14.7);
+    const definition = sector.routes[submission.route];
+    const finishX = submission.telemetry.at(-1)![1];
+    submission.landing = 'stick';
+    submission.telemetry.push(
+      [14.8, finishX, definition.pathLength + 1],
+      [14.9, finishX, definition.pathLength + 2],
+    );
+
+    const response = await app.request('/submit-run', {
+      method: 'POST',
+      body: JSON.stringify(submission),
+      headers: { 'content-type': 'application/json' },
+    });
+    assert.equal(response.status, 200);
+    assert.equal((await json(response)).finalTime, 12.2);
+  });
+
+  test('POST /submit-run accepts the client crash token without re-deriving impact speed', async () => {
+    const { app } = setup();
+    const daily = await json(await app.request('/daily'));
+    const submission = telemetryFor(daily.sectorDef as SectorDef);
+    submission.landing = 'crash';
+
+    const response = await app.request('/submit-run', {
+      method: 'POST',
+      body: JSON.stringify(submission),
+      headers: { 'content-type': 'application/json' },
+    });
+    assert.equal(response.status, 200);
+  });
+
+  test('POST /submit-run accepts every authored route', async () => {
+    const { app } = setup();
+    const daily = await json(await app.request('/daily'));
+    const sector = daily.sectorDef as SectorDef;
+
+    for (const route of ['L-L', 'L-R', 'R-L', 'R-R'] as const) {
+      const response = await app.request('/submit-run', {
+        method: 'POST',
+        body: JSON.stringify(telemetryFor(sector, false, route)),
+        headers: { 'content-type': 'application/json' },
+      });
+      assert.equal(response.status, 200, `expected route ${route} to be accepted`);
+    }
   });
 
   test('POST /ghost/export and GET /ghost/:code round-trip a PB ghost', async () => {
