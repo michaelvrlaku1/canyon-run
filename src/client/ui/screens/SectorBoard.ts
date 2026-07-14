@@ -84,39 +84,41 @@ export class SectorBoard extends Phaser.Scene {
       },
     });
 
+    this.renderPilotStatus();
     const nemesis = nemesisChip(nemesisData);
-    if (nemesis) {
-      renderPanel(this, PANEL_X, 87, PANEL_W, 18, { borderColor: 0xff4757, borderAlpha: 0.24 });
-      this.text(190, 96, nemesis, 'meta', COLOR.red).setOrigin(0.5);
-    }
-
+    if (nemesis) this.text(190, 120, nemesis, 'meta', COLOR.red).setOrigin(0.5);
     this.renderFirstRunChip(daily.userDayState);
-    this.renderMiniBoard();
+    this.renderIgnition();
+    this.renderSecondaryActions();
     this.renderGhostCodeLoader();
+    this.renderMiniBoard();
 
-    // Prize-category features remain functional, now seated on the same panel system.
-    if (this.config.yesterday) renderYesterdayPanel(this, this.config.yesterday, 362);
-    if (this.config.tomorrow) renderTomorrowPanel(this, this.config.tomorrow, 442);
+    // Prize-category features remain functional below the wireframe's primary flow.
+    if (this.config.yesterday) renderYesterdayPanel(this, this.config.yesterday, 430);
+    if (this.config.tomorrow) renderTomorrowPanel(this, this.config.tomorrow, 502);
 
     if (!this.config.yesterday) {
       this.text(
         190,
-        425,
+        474,
         `THE ${daily.sectorDef.name} RETIRES AT 00:00 UTC — FIRST RUNS ARE FOREVER.`,
         'meta',
         COLOR.muted,
       ).setOrigin(0.5).setWordWrapWidth(SAFE_WIDTH);
     }
 
-    if (this.config.onShare) {
-      const share = this.text(352, 531, 'SHARE', 'label', COLOR.amber).setOrigin(1, 0);
-      share.setInteractive({ useHandCursor: true }).on('pointerdown', () => {
-        sessionAudio.play('uiTap');
-        this.press(share);
-        this.config.onShare?.();
-      });
-    }
-    this.renderIgnition();
+  }
+
+  private renderPilotStatus(): void {
+    const { profile } = this.config.daily;
+    renderPanel(this, PANEL_X, 87, 171, 38);
+    renderPanel(this, 195, 87, 171, 38);
+    this.text(INNER_X, 93, 'RANK', 'meta', COLOR.muted);
+    this.text(INNER_X, 105, profile.rank?.toUpperCase() ?? 'CADET', 'row', COLOR.text, 700);
+    this.text(183, 106, `${profile.cumulativeCAI ?? '0'} CAI`, 'meta', COLOR.cyan).setOrigin(1, 0);
+    this.text(207, 93, 'STREAK', 'meta', COLOR.muted);
+    this.text(207, 105, `▲ ${profile.streak ?? '0'} DAYS`, 'row', COLOR.amber, 700);
+    this.text(354, 106, '+20% MULT', 'meta', COLOR.green).setOrigin(1, 0);
   }
 
   private renderFirstRunChip(userDayState: Record<string, string>): void {
@@ -124,39 +126,39 @@ export class SectorBoard extends Phaser.Scene {
     const locked = state.status === 'locked';
     const accent = locked ? COLOR.green : COLOR.amber;
     const accentHex = locked ? 0x4ade80 : 0xffb300;
-    renderPanel(this, PANEL_X, 110, PANEL_W, 64, {
+    renderPanel(this, PANEL_X, 130, PANEL_W, 62, {
       borderColor: accentHex,
       borderAlpha: 0.42,
       glowColor: accentHex,
       glowAlpha: 0.12,
     });
-    this.text(INNER_X, 117, 'FIRST RUN · ONE SHOT', 'label', COLOR.muted);
-    this.text(INNER_X, 131, locked ? 'LOCKED' : 'NOT YET FLOWN', 'section', accent);
+    this.text(INNER_X, 137, 'FIRST RUN · ONE SHOT', 'label', COLOR.muted);
+    this.text(INNER_X, 151, locked ? 'LOCKED' : 'NOT YET FLOWN', 'section', accent);
     const landing = landingCell(state.landing);
     if (locked) {
-      const time = this.text(INNER_X, 153, state.timeText ?? '—', 'row', accent, 700);
+      const time = this.text(INNER_X, 173, state.timeText ?? '—', 'row', accent, 700);
       const landingX = INNER_X + time.width + 8;
-      if (landing.glyph) this.text(landingX, 153, landing.glyph, 'row', landing.color, 700);
-      this.text(landingX + (landing.glyph ? 18 : 0), 153, 'IMMUTABLE', 'meta', COLOR.muted);
+      if (landing.glyph) this.text(landingX, 173, landing.glyph, 'row', landing.color, 700);
+      this.text(landingX + (landing.glyph ? 18 : 0), 173, 'IMMUTABLE', 'meta', COLOR.muted);
     } else {
-      this.text(INNER_X, 154, 'YOUR FIRST FINISH IS RECORDED FOREVER', 'meta', COLOR.muted);
+      this.text(INNER_X, 174, 'YOUR FIRST FINISH IS RECORDED FOREVER', 'meta', COLOR.muted);
     }
-    this.text(341, 130, '🔒', 'section', accent).setOrigin(1, 0);
+    this.text(341, 150, '🔒', 'section', accent).setOrigin(1, 0);
   }
 
   private renderMiniBoard(): void {
     const { board } = this.config;
-    renderPanel(this, PANEL_X, 180, PANEL_W, 130);
-    this.text(INNER_X, 188, 'FIRST RUN LEADERS', 'label', COLOR.amber);
-    this.text(352, 188, 'TOP 2 + YOU', 'meta', COLOR.dim).setOrigin(1, 0);
+    renderPanel(this, PANEL_X, 326, PANEL_W, 100);
+    this.text(INNER_X, 332, 'FIRST RUN LEADERS', 'label', COLOR.amber);
+    this.text(352, 332, 'TOP 2 + YOU', 'meta', COLOR.dim).setOrigin(1, 0);
 
-    renderLeaderboardHeader(this, INNER_X, 210);
+    renderLeaderboardHeader(this, INNER_X, 350);
     const topRows = board.rows
       .filter((row) => row.userId !== board.ownRow?.userId && !row.isSquadron)
       .slice(0, 2);
     const displayRows = board.ownRow ? [...topRows, board.ownRow] : topRows;
     displayRows.forEach((row, index) => {
-      const targetY = 230 + index * 25;
+      const targetY = 368 + index * 22;
       const rendered = renderLeaderboardRow(this, row, targetY, {
         innerX: INNER_X,
         innerWidth: INNER_W,
@@ -174,11 +176,11 @@ export class SectorBoard extends Phaser.Scene {
       });
     });
     if (!board.ownRow) {
-      this.text(190, 281, '— FLY TODAY\'S SECTOR TO CLAIM YOUR ROW —', 'meta', COLOR.dim)
+      this.text(190, 402, '— FLY TODAY\'S SECTOR TO CLAIM YOUR ROW —', 'meta', COLOR.dim)
         .setOrigin(0.5);
     }
 
-    const fullBoard = this.text(352, 295, 'FULL BOARD ▸', 'label', COLOR.cyan).setOrigin(1, 0);
+    const fullBoard = this.text(352, 412, 'FULL BOARD ▸', 'label', COLOR.cyan).setOrigin(1, 0);
     if (this.config.onOpenLeaderboards) {
       fullBoard.setInteractive({ useHandCursor: true }).on('pointerdown', () => {
         sessionAudio.play('uiTap');
@@ -189,11 +191,11 @@ export class SectorBoard extends Phaser.Scene {
   }
 
   private renderGhostCodeLoader(): void {
-    renderDashedPanel(this, PANEL_X, 316, PANEL_W, 40);
-    this.text(INNER_X, 322, 'GHOST CODE', 'label', COLOR.muted);
-    this.ghostStatusText = this.text(INNER_X, 337, 'PASTE A RIVAL\'S CODE', 'meta', COLOR.text);
-    const load = this.text(352, 329, 'LOAD ▸', 'label', COLOR.cyan).setOrigin(1, 0);
-    const zone = this.add.zone(190, 336, PANEL_W, 40).setInteractive({ useHandCursor: true });
+    renderDashedPanel(this, PANEL_X, 284, PANEL_W, 36);
+    this.text(INNER_X, 290, 'GHOST CODE', 'label', COLOR.muted);
+    this.ghostStatusText = this.text(INNER_X, 304, 'PASTE A RIVAL\'S CODE', 'meta', COLOR.text);
+    const load = this.text(352, 297, 'LOAD ▸', 'label', COLOR.cyan).setOrigin(1, 0);
+    const zone = this.add.zone(190, 302, PANEL_W, 36).setInteractive({ useHandCursor: true });
     zone.on('pointerdown', () => {
       sessionAudio.play('uiTap');
       this.press(load);
@@ -218,22 +220,44 @@ export class SectorBoard extends Phaser.Scene {
   }
 
   private renderIgnition(): void {
-    const panel = renderPanel(this, PANEL_X, 542, PANEL_W, 46, {
+    const panel = renderPanel(this, PANEL_X, 198, PANEL_W, 46, {
       borderColor: 0x00d4ff,
       borderAlpha: 0.52,
       glowColor: 0x00d4ff,
       glowAlpha: 0.055,
     });
     panel.fillStyle(0x00d4ff, 0.08);
-    panel.fillRoundedRect(PANEL_X + 1, 543, PANEL_W - 2, 44, 11);
-    const label = this.text(190, 565, '▶  IGNITION', 'section', COLOR.cyan).setOrigin(0.5);
-    this.add.zone(190, 565, PANEL_W, 46)
+    panel.fillRoundedRect(PANEL_X + 1, 199, PANEL_W - 2, 44, 11);
+    const label = this.text(190, 221, '▶  IGNITION', 'section', COLOR.cyan).setOrigin(0.5);
+    this.add.zone(190, 221, PANEL_W, 46)
       .setInteractive({ useHandCursor: true })
       .on('pointerdown', () => {
         sessionAudio.play('uiTap');
         this.press(label);
         this.config.onIgnition();
       });
+  }
+
+  private renderSecondaryActions(): void {
+    renderPanel(this, PANEL_X, 250, 171, 28);
+    renderPanel(this, 195, 250, 171, 28);
+    const leaders = this.text(99, 264, 'LEADERBOARDS', 'label', COLOR.text).setOrigin(0.5);
+    if (this.config.onOpenLeaderboards) {
+      this.add.zone(99, 264, 171, 28).setInteractive({ useHandCursor: true }).on('pointerdown', () => {
+        sessionAudio.play('uiTap');
+        this.config.onOpenLeaderboards?.();
+      });
+    }
+    const secondary = this.config.onShare ? 'SHARE RUN' : 'ROUTE REPORT';
+    const action = this.text(280, 264, secondary, 'label', COLOR.muted).setOrigin(0.5);
+    if (this.config.onShare) {
+      this.add.zone(280, 264, 171, 28).setInteractive({ useHandCursor: true }).on('pointerdown', () => {
+        sessionAudio.play('uiTap');
+        this.press(action);
+        this.config.onShare?.();
+      });
+    }
+    leaders.setAlpha(this.config.onOpenLeaderboards ? 1 : 0.65);
   }
 
   private text(

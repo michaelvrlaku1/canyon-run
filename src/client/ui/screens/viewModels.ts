@@ -41,6 +41,15 @@ export type DebriefConfig = {
   onExportGhost?: () => void;
   onRouteReport?: () => void;
   onSectorBoard?: () => void;
+  telemetry?: {
+    rawTime: number;
+    route: string;
+    gatesHit: number;
+    gatesOnChosenRoute: number;
+    hullRemaining: number;
+    hullMax: number;
+    runNumber?: number;
+  };
   rollover?: {
     sectorDate: string;
     serverTime: string;
