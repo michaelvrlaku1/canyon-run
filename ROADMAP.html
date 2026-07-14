@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CANYON RUN — MISSION ROADMAP</title>
+<style>
+  :root{
+    --void:#070D18; --panel:#0E1930; --panel2:#122142; --line:#1D3050;
+    --cyan:#3BE1FF; --cyan-dim:#1B7E97; --amber:#FFB43A; --red:#FF5C5C;
+    --green:#4ADE80; --text:#C9D8EC; --dim:#5F7594; --white:#EAF4FF;
+    --mono:"SF Mono",ui-monospace,Menlo,Consolas,monospace;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{background:var(--void);color:var(--text);font-family:var(--mono);
+    background-image:
+      linear-gradient(rgba(59,225,255,.03) 1px,transparent 1px),
+      linear-gradient(90deg,rgba(59,225,255,.03) 1px,transparent 1px);
+    background-size:44px 44px; padding-bottom:80px;}
+  .wrap{max-width:860px;margin:0 auto;padding:0 18px}
+
+  /* ── mission header ── */
+  header{border-bottom:1px solid var(--line);padding:34px 0 22px;margin-bottom:8px}
+  .eyebrow{color:var(--cyan-dim);font-size:11px;letter-spacing:.42em;text-transform:uppercase}
+  h1{color:var(--white);font-size:clamp(26px,5.4vw,44px);letter-spacing:.14em;
+     font-weight:700;text-transform:uppercase;margin:8px 0 4px;line-height:1.05}
+  h1 .thin{color:var(--cyan);font-weight:300}
+  .sub{color:var(--dim);font-size:12px;letter-spacing:.12em;text-transform:uppercase}
+
+  /* ── countdown ── */
+  .tminus{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin-top:20px;
+    border:1px solid var(--line);background:var(--panel);padding:16px 18px;border-radius:4px}
+  .tminus .lbl{color:var(--amber);font-size:11px;letter-spacing:.34em;text-transform:uppercase}
+  #clock{color:var(--white);font-size:clamp(24px,6vw,40px);font-weight:700;letter-spacing:.06em;
+    font-variant-numeric:tabular-nums}
+  .tminus .tgt{color:var(--dim);font-size:11px;letter-spacing:.08em}
+  .tminus.expired #clock{color:var(--red)}
+
+  /* ── status strip ── */
+  .strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin:18px 0 30px}
+  .stat{border:1px solid var(--line);background:var(--panel);padding:12px 14px;border-radius:4px}
+  .stat b{display:block;color:var(--white);font-size:20px;font-weight:700}
+  .stat span{color:var(--dim);font-size:10px;letter-spacing:.22em;text-transform:uppercase}
+  .stat.good b{color:var(--green)} .stat.warn b{color:var(--amber)}
+
+  /* ── blocker ── */
+  .blocker{border:1px solid var(--red);background:linear-gradient(0deg,rgba(255,92,92,.06),rgba(255,92,92,.06)),var(--panel);
+    border-radius:4px;padding:16px 18px;margin-bottom:34px;position:relative;overflow:hidden}
+  .blocker::before{content:"";position:absolute;inset:0 auto 0 0;width:4px;background:var(--red);
+    animation:pulse 1.6s ease-in-out infinite}
+  @keyframes pulse{50%{opacity:.35}}
+  @media (prefers-reduced-motion:reduce){.blocker::before{animation:none}}
+  .blocker h3{color:var(--red);font-size:12px;letter-spacing:.3em;text-transform:uppercase;margin-bottom:8px}
+  .blocker p{font-size:13px;line-height:1.65}
+  .blocker code{background:var(--panel2);border:1px solid var(--line);padding:2px 6px;border-radius:3px;
+    color:var(--cyan);font-size:11.5px;word-break:break-all}
+
+  /* ── the route (signature) ── */
+  h2{color:var(--white);font-size:13px;letter-spacing:.34em;text-transform:uppercase;margin:0 0 4px}
+  .h2sub{color:var(--dim);font-size:11px;margin-bottom:22px;letter-spacing:.06em}
+  .route{position:relative;margin-left:10px;padding-left:34px}
+  .route::before{content:"";position:absolute;left:0;top:6px;bottom:6px;width:2px;
+    background:linear-gradient(var(--cyan),var(--cyan-dim) 60%,var(--line))}
+  .sector{position:relative;margin-bottom:34px}
+  .sector::before{content:"";position:absolute;left:-40px;top:2px;width:14px;height:14px;
+    border:2px solid var(--cyan);background:var(--void);transform:rotate(45deg)}
+  .sector.done::before{background:var(--green);border-color:var(--green)}
+  .sector.hot::before{background:var(--amber);border-color:var(--amber)}
+  .sector .plate{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+  .sector .plate .code{color:var(--amber);font-size:11px;letter-spacing:.3em;text-transform:uppercase}
+  .sector .plate .name{color:var(--white);font-size:16px;font-weight:700;letter-spacing:.1em;text-transform:uppercase}
+  .commit-line{border:0;border-top:1px dashed var(--line);margin:26px 0 26px -34px}
+
+  ul.tasks{list-style:none}
+  ul.tasks li{display:flex;gap:10px;align-items:flex-start;padding:7px 0;font-size:13px;line-height:1.55;
+    border-bottom:1px solid rgba(29,48,80,.5)}
+  ul.tasks li:last-child{border-bottom:0}
+  .pip{flex:0 0 auto;width:14px;text-align:center;font-weight:700}
+  .pip.done{color:var(--green)} .pip.todo{color:var(--cyan)} .pip.block{color:var(--red)} .pip.stretch{color:var(--dim)}
+  ul.tasks .who{color:var(--dim);font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;margin-left:6px}
+  ul.tasks li.muted{color:var(--dim)}
+
+  /* ── prizes ── */
+  .prizes{display:grid;grid-template-columns:repeat(auto-fit,minmax(185px,1fr));gap:10px;margin:6px 0 40px}
+  .prize{border:1px solid var(--line);background:var(--panel);border-radius:4px;padding:14px}
+  .prize b{color:var(--amber);font-size:17px;display:block}
+  .prize .cat{color:var(--white);font-size:11.5px;letter-spacing:.14em;text-transform:uppercase;margin:4px 0 8px}
+  .prize p{color:var(--dim);font-size:11.5px;line-height:1.55}
+
+  .parked{border:1px solid var(--line);background:var(--panel);border-radius:4px;padding:16px 18px;margin-bottom:30px}
+  .parked h3{color:var(--dim);font-size:11px;letter-spacing:.3em;text-transform:uppercase;margin-bottom:10px}
+  .parked p{font-size:12.5px;color:var(--dim);line-height:1.7}
+  footer{color:var(--dim);font-size:10.5px;letter-spacing:.2em;text-transform:uppercase;
+    border-top:1px solid var(--line);padding-top:16px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <div class="eyebrow">Space Commander Studios · Mission Directive</div>
+  <h1>Canyon Run <span class="thin">// Roadmap</span></h1>
+  <div class="sub">Reddit “Games with a Hook” · updated 2026-07-13 · commit e47c9b4 · four checks green</div>
+  <div class="tminus" id="tminusBox">
+    <span class="lbl">T-minus to submission</span>
+    <span id="clock">--:--:--</span>
+    <span class="tgt">Hard deadline Jul 15 · 9:00 PM EDT — internal launch: NOON</span>
+  </div>
+</header>
+
+<div class="strip">
+  <div class="stat good"><b>98 / 98</b><span>Tests passing</span></div>
+  <div class="stat good"><b>FEATURE-COMPLETE</b><span>Build status</span></div>
+  <div class="stat warn"><b>AUDIO FILES</b><span>Sole blocker</span></div>
+  <div class="stat"><b>4 CATEGORIES</b><span>Prize eligibility</span></div>
+</div>
+
+<div class="blocker">
+  <h3>⚠ Blocker 0 — Audio files (content, not code)</h3>
+  <p>The engine is fully wired and silent only because no files exist in
+  <code>src/client/assets/audio/</code>. Generate the five essential SFX
+  (boost · scrape · crash · repair · finish) + confirm <code>music.mp3</code>
+  is in <code>~/Downloads</code>, then run the install one-liner in HANDOFF §6.
+  Owner: Mike / Rian. Everything else on this page is unblocked.</p>
+</div>
+
+<h2>Mission Route</h2>
+<div class="h2sub">◆ sector cleared &nbsp;·&nbsp; ◆ active sector &nbsp;·&nbsp; dashed line = commitment line (no scope changes past it)</div>
+
+<div class="route">
+
+  <div class="sector done">
+    <div class="plate"><span class="code">Sector 01 · Cleared</span><span class="name">The Build</span></div>
+    <ul class="tasks">
+      <li class="muted"><span class="pip done">◆</span>Forks · boost gates · hazards · hull pickups · The Landing · juice · near-miss (CLOSE! ×N)</li>
+      <li class="muted"><span class="pip done">◆</span>SectorBoard · Debrief · Result Card share · Tomorrow Vote · Yesterday podium · First Wave · countdown</li>
+      <li class="muted"><span class="pip done">◆</span>Squadron ghosts rendering on-track · retry hardened (death + no detour, runId guard)</li>
+      <li class="muted"><span class="pip done">◆</span>Shared contract + typed client · authoredTrack.ts · type architecture clean · 15-day rollover suite</li>
+    </ul>
+  </div>
+
+  <hr class="commit-line">
+
+  <div class="sector hot">
+    <div class="plate"><span class="code">Sector 02 · Active — Tonight → Tuesday</span><span class="name">Sound · Art · Proof</span></div>
+    <ul class="tasks">
+      <li><span class="pip block">■</span>Install audio (music + 5 SFX) → hard-refresh → hear the game <span class="who">Mike / Rian</span></li>
+      <li><span class="pip todo">◇</span>Phone-verify ghosts: amber ◇ ships racing alongside, instant retry reset <span class="who">Mike</span></li>
+      <li><span class="pip todo">◇</span>Rian's 5 answers (confusion / best moment / broken / time+routes / return?) → #1 confusion becomes HowTo copy <span class="who">Rian</span></li>
+      <li><span class="pip todo">◇</span>Art drop: ship, gates, backgrounds replace placeholders — the anti-“AI-slop” pass <span class="who">Rian → Codex</span></li>
+      <li><span class="pip todo">◇</span>Verify Lane B docs committed: DEVPOST_DRAFT · LAUNCH_COMMENTS · SUBREDDIT_COPY · VIDEO_SHOTLIST <span class="who">Claude Code</span></li>
+      <li><span class="pip todo">◇</span>RIAN_TEST_SCRIPT.md → Checkpoint 2: scripted full pass, Rian + kids → fix findings <span class="who">All</span></li>
+      <li><span class="pip stretch">◇</span>Stretch only if all above done: cosmetic ship skins (identical physics) <span class="who">Codex</span></li>
+    </ul>
+  </div>
+
+  <hr class="commit-line">
+
+  <div class="sector">
+    <div class="plate"><span class="code">Sector 03 · Wednesday Jul 15</span><span class="name">Ship Day</span></div>
+    <ul class="tasks">
+      <li><span class="pip todo">◇</span>QA sweep: 380px pass · day-rollover mid-session · forged-run sanity · error states</li>
+      <li><span class="pip todo">◇</span>Subreddit GO-PUBLIC + dress-up · app listing (lead with daily-drift-rivalry; name-check Retention / User Contributions / Phaser)</li>
+      <li><span class="pip todo">◇</span>Demo post + pinned comment: “Post your Result Card · drop your ghost code 👻”</li>
+      <li><span class="pip todo">◇</span><b style="color:var(--amber)">DEVPOST SUBMIT BY NOON EDT</b> (editable after) + feedback survey</li>
+      <li><span class="pip todo">◇</span>Recruit 10–20 real players — play + comment cards (no upvote asks) · keep playing daily through judging</li>
+      <li><span class="pip todo">◇</span>Raw 60–90s phone screen-capture demo video (VIDEO_SHOTLIST.md)</li>
+    </ul>
+  </div>
+
+</div>
+
+<h2>Prize Targets</h2>
+<div class="h2sub">Judges evaluate community play on the live demo post — the post is the submission.</div>
+<div class="prizes">
+  <div class="prize"><b>$15,000</b><div class="cat">Best App with a Hook</div>
+    <p>Daily sector · First Run immutability · nemesis rivalry · streak pull · countdown tease.</p></div>
+  <div class="prize"><b>$5,000</b><div class="cat">Best Use of Phaser</div>
+    <p>Zero-drag drift physics · seeded deterministic tracks · telemetry ghost replay on-track.</p></div>
+  <div class="prize"><b>$3,000</b><div class="cat">Retention Mechanics</div>
+    <p>Yesterday podium → today's race → tomorrow's vote: the full return loop, visible on one screen.</p></div>
+  <div class="prize"><b>$3,000</b><div class="cat">User Contributions</div>
+    <p>Tomorrow Vote shapes the next sector · shared Result Cards · ghost codes as player-made challenges.</p></div>
+</div>
+
+<div class="parked">
+  <h3>Parked — post-launch only (do not build pre-submission)</h3>
+  <p>Path A procedural server sectors · stat-based ships (breaks one-ship fairness) ·
+  monetization (cosmetic skins / Academy Pass via Devvit Payments — hard no on paid
+  lives, consumables, or guns in ranked) · MONETIZATION.md + post-launch roadmap docs.</p>
+</div>
+
+<footer>Canyon Run: Daily Sectors · feel &gt; content &gt; graphics · instant retry is sacred · same date, same track, every pilot</footer>
+
+</div>
+<script>
+(function(){
+  var target = new Date("2026-07-15T21:00:00-04:00").getTime();
+  var el = document.getElementById("clock"), box = document.getElementById("tminusBox");
+  function pad(n){return String(n).padStart(2,"0")}
+  function tick(){
+    var d = target - Date.now();
+    if(d <= 0){ el.textContent = "SECTOR CLOSED"; box.classList.add("expired"); return; }
+    var h = Math.floor(d/3600000), m = Math.floor(d%3600000/60000), s = Math.floor(d%60000/1000);
+    el.textContent = "T-" + pad(h) + ":" + pad(m) + ":" + pad(s);
+    setTimeout(tick, 1000);
+  }
+  tick();
+})();
+</script>
+</body>
+</html>
