@@ -1,18 +1,24 @@
 import { Scene } from 'phaser';
 
+const SPRITE_URLS = {
+  ship: new URL('../assets/sprites/ship.png', import.meta.url).href,
+  'thruster-flame': new URL('../assets/sprites/thruster-flame.png', import.meta.url).href,
+  drone: new URL('../assets/sprites/drone.png', import.meta.url).href,
+  'hull-heart': new URL('../assets/sprites/hull-heart.png', import.meta.url).href,
+  'canyon-rock': new URL('../assets/sprites/canyon-rock.png', import.meta.url).href,
+  'track-surface': new URL('../assets/sprites/track-surface.png', import.meta.url).href,
+} as const;
+
 export class Boot extends Scene {
   constructor() {
     super('Boot');
   }
 
-  preload() {
-    //  The Boot Scene is typically used to load in any assets you require for your Preloader, such as a game logo or background.
-    //  The smaller the file size of the assets, the better, as the Boot Scene itself has no preloader.
-
-    this.load.image('background', '../assets/bg.png');
+  preload(): void {
+    for (const [key, url] of Object.entries(SPRITE_URLS)) this.load.image(key, url);
   }
 
-  create() {
-    this.scene.start('Preloader');
+  create(): void {
+    this.scene.start('DailyEntry');
   }
 }

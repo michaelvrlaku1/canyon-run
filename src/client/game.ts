@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { Boot } from './scenes/Boot';
 import { Game as RaceScene } from './scenes/Game';
 import { DailyEntry } from './scenes/DailyEntry';
 import { HowTo } from './ui/screens/HowTo';
@@ -22,7 +23,7 @@ const config: Phaser.Types.Core.GameConfig = {
   input: {
     activePointers: 3,
   },
-  scene: [DailyEntry, SectorBoard, RaceScene, HowTo, Debrief],
+  scene: [Boot, DailyEntry, SectorBoard, RaceScene, HowTo, Debrief],
 };
 
 new Phaser.Game(config);
