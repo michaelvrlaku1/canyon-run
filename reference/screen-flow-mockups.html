@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SCREEN FLOW — Canyon Run: Daily Sectors (S1–S8)</title>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{--void:#0A0E1A;--panel:#0E1526;--cyan:#00D4FF;--cyan-faint:rgba(0,212,255,.10);
+    --amber:#FFB300;--red:#FF4757;--green:#2EE6A8;--txt:#E8F1FF;--dim:#7E93B8;
+    --line:1px solid rgba(0,212,255,.25)}
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{background:var(--void);color:var(--txt);font-family:'Chakra Petch',monospace;padding:40px 26px 70px}
+  header{max-width:1240px;margin:0 auto 8px}
+  .eyebrow{color:var(--amber);font-size:11px;letter-spacing:.36em;font-weight:600}
+  h1{font-size:clamp(26px,4.4vw,44px);font-weight:700;letter-spacing:.02em;margin:10px 0 6px}
+  h1 span{color:var(--cyan);font-weight:300}
+  header p{color:var(--dim);font-size:13px;letter-spacing:.06em;line-height:1.7;max-width:760px}
+  header p b{color:var(--txt)}
+  .flowbar{max-width:1240px;margin:24px auto 34px;border:var(--line);background:var(--panel);
+    padding:12px 16px;font-size:10px;letter-spacing:.16em;color:var(--dim);text-align:center;line-height:2}
+  .flowbar b{color:var(--cyan)}
+  .grid{max-width:1240px;margin:0 auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(272px,1fr));gap:26px}
+  .cell{display:flex;flex-direction:column;gap:10px}
+  .frame{border:1px solid rgba(126,147,184,.4);border-radius:18px;padding:7px;background:linear-gradient(160deg,#131a2c,#080b14)}
+  .scrn{border-radius:12px;background:var(--void);border:1px solid rgba(0,212,255,.15);
+    height:470px;padding:10px;display:flex;flex-direction:column;gap:7px;overflow:hidden;position:relative;font-size:8.5px;letter-spacing:.12em}
+  .tb{display:flex;justify-content:space-between;color:var(--dim);border-bottom:var(--line);padding-bottom:6px;font-size:7.5px;letter-spacing:.2em}
+  .tb b{color:var(--cyan)}
+  .box{border:var(--line);background:var(--panel);padding:8px;color:var(--dim);line-height:1.6}
+  .box b{color:var(--txt)} .box .c{color:var(--cyan)} .box .a{color:var(--amber)} .box .g{color:var(--green)}
+  .goldbox{border:1px solid rgba(255,179,0,.5);background:rgba(255,179,0,.07);padding:8px;color:var(--amber);line-height:1.6}
+  .btn{border:1px solid var(--cyan);background:var(--cyan-faint);color:var(--cyan);text-align:center;
+    padding:9px;font-weight:700;letter-spacing:.24em;font-size:8.5px}
+  .btn.gold{border-color:var(--amber);color:var(--amber);background:rgba(255,179,0,.08)}
+  .btn.dim{border-color:rgba(126,147,184,.4);color:var(--dim);background:transparent}
+  .rowflex{display:flex;gap:6px}.rowflex>*{flex:1}
+  .bar{height:5px;background:rgba(126,147,184,.18);position:relative}
+  .bar i{position:absolute;inset:0 auto 0 0;background:var(--cyan)}
+  .lbrow{display:flex;gap:6px;justify-content:space-between;border-bottom:1px solid rgba(0,212,255,.08);padding:5px 2px;color:var(--dim)}
+  .lbrow b{color:var(--txt)} .lbrow .t{color:var(--cyan)} .lbrow .rt{color:var(--amber)}
+  .lbrow.me{background:var(--cyan-faint)}
+  .tabs{display:flex;gap:4px}
+  .tab{flex:1;text-align:center;padding:6px;border:var(--line);color:var(--dim);font-size:7.5px;letter-spacing:.18em}
+  .tab.on{background:var(--cyan);color:#04121C;font-weight:700}
+  .canvas{flex:1;border:var(--line);position:relative;background:
+    repeating-linear-gradient(0deg,transparent 0 26px,rgba(0,212,255,.05) 26px 27px),
+    repeating-linear-gradient(90deg,transparent 0 26px,rgba(0,212,255,.05) 26px 27px)}
+  .cap{font-size:11px;letter-spacing:.22em;font-weight:700}
+  .cap b{color:var(--cyan);margin-right:8px}
+  .notes{font-size:10.5px;color:var(--dim);line-height:1.75;letter-spacing:.04em}
+  .notes b{color:var(--amber)}
+  .stampmini{position:absolute;top:38%;left:50%;transform:translate(-50%,-50%);border:2px solid var(--green);
+    color:var(--green);padding:5px 12px;font-weight:700;letter-spacing:.24em;font-size:10px;background:rgba(10,14,26,.8)}
+  svg{display:block}
+</style>
+</head>
+<body>
+<header>
+  <div class="eyebrow">◢ BUILD REFERENCE · SCREEN FLOW v1</div>
+  <h1>CANYON RUN <span>// S1–S8 WIREFRAMES</span></h1>
+  <p>Layout contract for every screen in SPEC v2 §9. <b>380px-first, touch targets ≥44px, Chakra Petch, navy/cyan/amber.</b> Claude Code: match structure and hierarchy; visual feel comes from the reference demos. Annotations under each frame are build requirements, not suggestions.</p>
+</header>
+<div class="flowbar"><b>S1</b> BRIEFING (once) → <b>S2</b> SECTOR BOARD → <b>S3</b> RACE → <b>S4</b> THE LANDING → <b>S5</b> DEBRIEF → <b>S6</b> ROUTE REPORT + VOTE → <b>S7</b> LEADERBOARDS → (threshold) <b>S8</b> FIRST WAVE → back to S2</div>
+
+<div class="grid">
+
+  <!-- S1 -->
+  <div class="cell">
+    <div class="frame"><div class="scrn">
+      <div class="tb"><span>● SPACE COMMAND <b>// CANYON RUN</b></span><span>SKIP ▸</span></div>
+      <div style="flex:1;display:flex;flex-direction:column;justify-content:center;gap:10px">
+        <div class="goldbox" style="text-align:center;padding:16px 10px">PANEL 1 / 3<br><br><b style="font-size:11px;letter-spacing:.2em">ONE CANYON.<br>EVERY CADET ON EARTH.<br>EVERY DAY.</b></div>
+        <div class="box" style="text-align:center">panel 2: YOUR FIRST RUN IS RECORDED FOREVER</div>
+        <div class="box" style="text-align:center">panel 3: 2,500 CAI + 3-DAY STREAK → FIRST WAVE</div>
+        <div style="display:flex;gap:5px;justify-content:center"><span style="color:var(--cyan)">●</span><span style="color:var(--dim)">○</span><span style="color:var(--dim)">○</span></div>
+      </div>
+      <div class="btn">BEGIN EVALUATION ▸</div>
+    </div></div>
+    <div class="cap"><b>S1</b> BRIEFING</div>
+    <div class="notes">Shows <b>exactly once</b> (flag in profile, not localStorage). 3 swipeable panels, skip always visible. Each panel one sentence — no walls of text.</div>
+  </div>
+
+  <!-- S2 -->
+  <div class="cell">
+    <div class="frame"><div class="scrn">
+      <div class="tb"><span>● <b>CANYON RUN</b></span><span>SOL 2026.07.12</span></div>
+      <div class="goldbox"><b style="font-size:10px">SECTOR 7G: THE WIDOWMAKER</b><br>TODAY'S ELEMENTS: ❄ ICE · ⚫ BLACKOUT<br><span style="color:var(--red)">☠ ONE-HULL SUNDAY</span> (when active)</div>
+      <div class="rowflex">
+        <div class="box">RANK<br><b>ENSIGN</b><br><span class="c">1,860 CAI</span></div>
+        <div class="box">STREAK<br><b class="a">▲ 4 DAYS</b><br><span class="g">+20% MULT</span></div>
+      </div>
+      <div class="box">FIRST RUN: <b class="a">NOT YET FLOWN — ONE SHOT</b></div>
+      <div class="btn" style="padding:14px">▶ IGNITION</div>
+      <div class="rowflex"><div class="btn dim">LEADERBOARDS</div><div class="btn dim">ROUTE REPORT</div></div>
+      <div class="box" style="border-style:dashed">GHOST CODE: <span class="c">[ SC-RUN:______-______ ]</span> LOAD ▸</div>
+      <div class="goldbox" style="text-align:center;font-size:7.5px">FIRST WAVE REGISTRY — 2,500 CAI + 3-DAY STREAK</div>
+    </div></div>
+    <div class="cap"><b>S2</b> SECTOR BOARD (home)</div>
+    <div class="notes">Everything above the fold at 380×600. <b>First Run status chip is the emotional centerpiece</b> — amber before, locked-green with time after. Vote status chip appears here after first run.</div>
+  </div>
+
+  <!-- S3 -->
+  <div class="cell">
+    <div class="frame"><div class="scrn">
+      <div class="tb"><span><b>RACE</b> — 7G WIDOWMAKER</span><span>PAR 34.0</span></div>
+      <div class="rowflex" style="color:var(--dim)">
+        <div class="box" style="padding:5px"><span style="font-size:7px">CLOCK</span><br><b style="color:var(--txt);font-size:11px">18.42</b></div>
+        <div class="box" style="padding:5px"><span style="font-size:7px">VEL</span><br><b class="c" style="font-size:11px">241</b></div>
+        <div class="box" style="padding:5px"><span style="font-size:7px">HULL</span><br><b class="g">■ ■ □</b></div>
+        <div class="box" style="padding:5px"><span style="font-size:7px">CK</span><br><b style="color:var(--txt)">2/4</b></div>
+      </div>
+      <div class="canvas">
+        <svg viewBox="0 0 240 300" style="width:100%;height:100%">
+          <path d="M70 300 C60 250 90 220 78 170 L78 120 C74 80 90 40 84 0" fill="none" stroke="rgba(0,212,255,.5)"/>
+          <path d="M170 300 C180 246 156 214 170 170 L162 120 C170 80 156 40 164 0" fill="none" stroke="rgba(0,212,255,.5)"/>
+          <path d="M120 170 L96 120 M120 170 L148 120" stroke="rgba(0,212,255,.35)" stroke-dasharray="4 4"/>
+          <text x="84" y="112" fill="#FFB300" font-size="9" font-family="Chakra Petch">▬ ⚠⚠</text>
+          <text x="136" y="112" fill="#FFB300" font-size="9" font-family="Chakra Petch">▬▬▬</text>
+          <path d="M92 148 L120 136 L148 148" fill="none" stroke="#FFB300" stroke-width="2"/>
+          <polygon points="120,224 112,240 120,236 128,240" fill="rgba(0,212,255,.4)" stroke="#E8F1FF"/>
+          <text x="60" y="290" fill="#7E93B8" font-size="7" font-family="Chakra Petch">split popup: −0.8s (green)</text>
+        </svg>
+      </div>
+      <div class="rowflex" style="color:var(--dim);text-align:center">
+        <div class="box">HOLD LEFT<br><b class="c">◀ BANK</b></div>
+        <div class="box">HOLD RIGHT<br><b class="c">BANK ▶</b></div>
+      </div>
+    </div></div>
+    <div class="cap"><b>S3</b> RACE</div>
+    <div class="notes">Fork signage (length bar + danger pips) visible ≥1.5s before commitment at max speed. Progress rail on right edge with fork markers. <b>First Run attempts get a heartbeat pulse on the clock.</b></div>
+  </div>
+
+  <!-- S4 -->
+  <div class="cell">
+    <div class="frame"><div class="scrn">
+      <div class="tb"><span><b>THE LANDING</b></span><span>RAW 31.88s</span></div>
+      <div class="canvas">
+        <div class="stampmini">PERFECT LANDING −2.5s</div>
+        <svg viewBox="0 0 240 300" style="width:100%;height:100%">
+          <g stroke="rgba(46,230,168,.8)"><path d="M40 60 H200" stroke-dasharray="8 6" stroke-width="2"/></g>
+          <text x="46" y="50" fill="#2EE6A8" font-size="8" font-family="Chakra Petch">FINISH (time locked)</text>
+          <rect x="80" y="120" width="80" height="70" fill="rgba(46,230,168,.08)" stroke="#2EE6A8" stroke-dasharray="5 4"/>
+          <text x="92" y="158" fill="#2EE6A8" font-size="8" font-family="Chakra Petch">DOCK &lt;20px/s</text>
+          <polygon points="120,230 112,246 120,242 128,246" fill="rgba(0,212,255,.4)" stroke="#E8F1FF"/>
+          <text x="30" y="282" fill="#7E93B8" font-size="7" font-family="Chakra Petch">4s window · fly past = safe · crash = +3.0s</text>
+        </svg>
+      </div>
+      <div class="rowflex">
+        <div class="box" style="text-align:center">STICK IT<br><b class="g">−2.5s</b></div>
+        <div class="box" style="text-align:center">CRASH<br><b style="color:var(--red)">+3.0s</b></div>
+        <div class="box" style="text-align:center">FLY-BY<br><b>±0</b></div>
+      </div>
+    </div></div>
+    <div class="cap"><b>S4</b> THE LANDING</div>
+    <div class="notes">Seamless continuation of S3 — no scene cut. Raw time freezes at the finish line so the gamble is pure bonus/penalty. Outcome icon (◆/✕/–) follows the run everywhere.</div>
+  </div>
+
+  <!-- S5 -->
+  <div class="cell">
+    <div class="frame"><div class="scrn">
+      <div class="tb"><span><b>DEBRIEF</b></span><span>RUN 3</span></div>
+      <div class="box" style="text-align:center;padding:10px">
+        <span style="font-size:7px;color:var(--dim)">FINAL TIME</span><br>
+        <b style="font-size:18px;color:var(--cyan)">29.38s</b><br>
+        <span class="g">31.88 RAW − 2.5 LANDING ◆</span><br>
+        <span class="a">ROUTE L-R · 🥇 GOLD</span>
+      </div>
+      <div>FUEL·BOOST <b class="c">4/5</b><div class="bar"><i style="width:80%"></i></div></div>
+      <div>TIME vs PAR<div class="bar"><i style="width:92%"></i></div></div>
+      <div>HULL<div class="bar"><i style="width:66%"></i></div></div>
+      <div class="box" style="text-align:center">+<b class="c">862</b> SCORE → +<b class="a">912 CAI</b> (streak ×1.2)</div>
+      <div class="rowflex"><div class="btn gold">EXPORT GHOST</div><div class="btn">RETRY</div></div>
+      <div class="btn dim">ROUTE REPORT ▸</div>
+    </div></div>
+    <div class="cap"><b>S5</b> DEBRIEF</div>
+    <div class="notes">Landing modifier as an explicit line-item — players must <b>see the math</b>. Bars animate staggered with count-ups (per reference demos). Export auto-copies share text with sector name + route + code.</div>
+  </div>
+
+  <!-- S6 -->
+  <div class="cell">
+    <div class="frame"><div class="scrn">
+      <div class="tb"><span><b>ROUTE REPORT</b></span><span>7G · 2,314 RUNS</span></div>
+      <div>L-L 41%<div class="bar"><i style="width:41%"></i></div></div>
+      <div>L-R 27% <span class="a">← YOU</span><div class="bar"><i style="width:27%;background:var(--amber)"></i></div></div>
+      <div>R-L 9%<div class="bar"><i style="width:9%"></i></div></div>
+      <div>R-R 23%<div class="bar"><i style="width:23%"></i></div></div>
+      <div class="box">FASTEST PER ROUTE:<br>L-R <b class="c">28.91</b> · R-R <b>29.44</b> · L-L <b>30.02</b> · R-L <b>31.87</b><br>TOP 10 IS <b class="a">80% L-R</b></div>
+      <div class="goldbox">TOMORROW'S LEFT FORK — CADETS DECIDE:<br><br>
+        <div class="rowflex"><div class="btn" style="border-color:var(--cyan)">❄ DRIFT ICE 58%</div><div class="btn dim">⚫ BLACKOUT 42%</div></div>
+      </div>
+    </div></div>
+    <div class="cap"><b>S6</b> ROUTE REPORT + VOTE</div>
+    <div class="notes">This screen <b>manufactures tomorrow's comment debate</b>. Your route highlighted amber. Vote: one per user/day, tally revealed after voting, winning element injected into tomorrow's seed.</div>
+  </div>
+
+  <!-- S7 -->
+  <div class="cell">
+    <div class="frame"><div class="scrn">
+      <div class="tb"><span><b>LEADERBOARDS</b></span><span>7G</span></div>
+      <div class="tabs"><div class="tab on">FIRST RUN</div><div class="tab">BEST TIME</div><div class="tab">WEEKLY</div></div>
+      <div class="box" style="border-style:dashed;padding:5px;text-align:center">FILTER ROUTE: ALL ▾</div>
+      <div class="lbrow"><span class="a">01</span><b>NOVA-6</b><span class="rt">L-R</span><span>◆</span><span class="t">29.02</span><span class="c">👻</span></div>
+      <div class="lbrow"><span class="a">02</span><b>HALCYON_R</b><span class="rt">L-R</span><span>–</span><span class="t">29.87</span><span class="c">👻</span></div>
+      <div class="lbrow"><span class="a">03</span><b>DUSTRUNNER</b><span class="rt">R-R</span><span>✕</span><span class="t">30.41</span><span class="c">👻</span></div>
+      <div class="lbrow me"><span class="a">07</span><b>VRLAKU_M — YOU</b><span class="rt">L-R</span><span>◆</span><span class="t">31.15</span></div>
+      <div class="box" style="flex:1;text-align:center;color:var(--dim)">rows 4–50 …</div>
+      <div class="btn dim">◀ SECTOR BOARD</div>
+    </div></div>
+    <div class="cap"><b>S7</b> LEADERBOARDS</div>
+    <div class="notes"><b>FIRST RUN is the default tab</b> — that's the culture engine. Route column + landing icon per row. 👻 = one-tap podium ghost load. Own row always pinned even outside top 50.</div>
+  </div>
+
+  <!-- S8 -->
+  <div class="cell">
+    <div class="frame"><div class="scrn">
+      <div class="tb"><span><b>CLEARANCE</b></span><span>■ SECURE</span></div>
+      <div style="flex:1;display:flex;flex-direction:column;justify-content:center;gap:10px;text-align:center">
+        <div class="goldbox" style="padding:18px 10px">
+          <svg viewBox="0 0 60 60" style="width:44px;margin:0 auto 8px"><polygon points="30,4 54,50 30,38 6,50" fill="rgba(255,179,0,.25)" stroke="#FFB300" stroke-width="2"/></svg>
+          <b style="font-size:11px;letter-spacing:.26em">SPACE COMMAND<br>CLEARANCE GRANTED</b><br><br>
+          FIRST WAVE STATUS: <b>PERMANENT</b>
+        </div>
+        <div class="box">FLEET REGISTRY — RESERVE YOUR COMMISSION<br><br>PILOT CALLSIGN:<br><span class="c">[ ____________ ]</span><br><span style="font-size:7px">3–20 chars · your Roblox username</span></div>
+        <div class="btn gold">REGISTER COMMISSION</div>
+        <div class="box" style="text-align:center">CONFIRMED: <b class="g">REGISTRY #00042</b></div>
+      </div>
+    </div></div>
+    <div class="cap"><b>S8</b> FIRST WAVE → REGISTRY</div>
+    <div class="notes">Fires <b>once</b> at threshold — gold particles, insignia stamp slam. In-universe copy only; "Roblox" appears once as the input hint. <b>Zero links/URLs.</b> Registry number = instant gratification.</div>
+  </div>
+
+</div>
+</body>
+</html>
