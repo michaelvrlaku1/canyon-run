@@ -100,7 +100,7 @@
 <header>
   <div class="eyebrow">Space Commander Studios · Mission Directive</div>
   <h1>Canyon Run <span class="thin">// Roadmap</span></h1>
-  <div class="sub">Reddit “Games with a Hook” · updated 2026-07-13 · launch kit committed · music + on-track ghosts cleared · four checks green</div>
+  <div class="sub">Reddit “Games with a Hook” · updated 2026-07-14 · audio complete · strobe fixed · board refinement active · four checks green</div>
   <div class="tminus" id="tminusBox">
     <span class="lbl">T-minus to submission</span>
     <span id="clock">--:--:--</span>
@@ -109,21 +109,22 @@
 </header>
 
 <div class="strip">
-  <div class="stat good"><b>98 / 98</b><span>Tests passing</span></div>
+  <div class="stat good"><b>110 / 110</b><span>Tests passing</span></div>
   <div class="stat good"><b>FEATURE-COMPLETE</b><span>Build status</span></div>
-  <div class="stat warn"><b>5 SFX</b><span>Sole blocker</span></div>
+  <div class="stat warn"><b>BOARD REFINE</b><span>Active work</span></div>
   <div class="stat"><b>4 CATEGORIES</b><span>Prize eligibility</span></div>
 </div>
 
 <div class="blocker">
-  <h3>⚠ Blocker 0 — SFX files (content, not code)</h3>
-  <p><b style="color:var(--green)">DONE:</b> <code>music.mp3</code> is installed in
-  <code>src/client/assets/audio/</code> and <b style="color:var(--green)">playing in-game</b>;
-  on-track ghost ships (amber ◇) are <b style="color:var(--green)">rendering via
-  ghostReplay</b>. Both cleared. &nbsp;<b style="color:var(--amber)">REMAINING:</b>
-  generate the five essential SFX (boost · scrape · crash · repair · finish) and drop
-  them in <code>src/client/assets/audio/</code> per HANDOFF §6. Owner: Mike / Rian.
-  Everything else on this page is unblocked.</p>
+  <h3>✔ No code blockers — audio + strobe cleared</h3>
+  <p><b style="color:var(--green)">DONE:</b> <code>music.mp3</code> plays in-game and the
+  <b style="color:var(--green)">5 SFX</b> (boost · scrape · crash · repair · finish) are
+  committed and wired to events; the <b style="color:var(--green)">race-flash strobe is
+  fixed</b> (flash cooldown merged); on-track ghost ships (amber ◇) render via
+  <code>ghostReplay</code>. All prior content blockers cleared.
+  &nbsp;<b style="color:var(--amber)">ACTIVE:</b> board refinement — elevate SectorBoard /
+  Debrief and build the dedicated Leaderboards screen (S7), per <code>BOARD_SPEC.md</code>.
+  Then art upgrade + submission polish.</p>
 </div>
 
 <h2>Mission Route</h2>
@@ -144,10 +145,11 @@
   <hr class="commit-line">
 
   <div class="sector hot">
-    <div class="plate"><span class="code">Sector 02 · Active — Tonight → Tuesday</span><span class="name">Sound · Art · Proof</span></div>
+    <div class="plate"><span class="code">Sector 02 · Active — Now → Tuesday</span><span class="name">Board · Art · Proof</span></div>
     <ul class="tasks">
-      <li class="muted"><span class="pip done">◆</span>Music installed + playing in-game · on-track ghost ships rendering — DONE <span class="who">Mike / Rian</span></li>
-      <li><span class="pip block">■</span>Install the 5 SFX (boost · scrape · crash · repair · finish) → hard-refresh → hear the full mix <span class="who">Mike / Rian</span></li>
+      <li class="muted"><span class="pip done">◆</span>Audio complete: music + 5 SFX (boost · scrape · crash · repair · finish) playing in-game · on-track ghosts rendering — DONE <span class="who">Mike / Rian</span></li>
+      <li class="muted"><span class="pip done">◆</span>Race-flash strobe fixed (flash cooldown merged) — DONE <span class="who">Codex</span></li>
+      <li><span class="pip todo">◇</span>Board refinement: elevate SectorBoard / Debrief + build the dedicated Leaderboards screen (S7) per BOARD_SPEC.md <span class="who">Codex</span></li>
       <li><span class="pip todo">◇</span>Phone-verify on device: amber ◇ ghosts race alongside, instant retry reset holds <span class="who">Mike</span></li>
       <li><span class="pip todo">◇</span>Rian's 5 answers (confusion / best moment / broken / time+routes / return?) → #1 confusion becomes HowTo copy <span class="who">Rian</span></li>
       <li><span class="pip todo">◇</span>Art drop: ship, gates, backgrounds replace placeholders — the anti-“AI-slop” pass <span class="who">Rian → Codex</span></li>
