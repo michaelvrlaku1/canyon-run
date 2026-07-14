@@ -864,7 +864,7 @@ export class Game extends Phaser.Scene {
   }
 
   private updateThrusterFlame(speed: number): void {
-    const tailDistance = 24;
+    const tailDistance = 31;
     const normalizedSpeed = Phaser.Math.Clamp(speed / (MAXS + BOOST_V), 0, 1);
     this.thrusterFlame
       .setPosition(
