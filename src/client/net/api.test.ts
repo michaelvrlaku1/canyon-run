@@ -51,7 +51,28 @@ afterEach(() => {
 
 describe('typed API client — routing & serialization', () => {
   test('getDaily GETs /api/daily and unwraps the payload', async () => {
-    const payload = { date: '2026-07-13', squadron: [] };
+    const payload = {
+      date: '2026-07-13',
+      serverTime: '2026-07-13T12:00:00.000Z',
+      sectorDef: {
+        date: '2026-07-13',
+        seed: 1,
+        code: '7G',
+        name: 'THE WIDOWMAKER',
+        elements: [],
+        voteOptions: ['DRIFT_ICE', 'BLACKOUT'],
+        routes: {},
+        medalTimes: { gold: 20, silver: 24, bronze: 28 },
+        oneHullSunday: false,
+        mirrorMonday: false,
+      },
+      userDayState: {},
+      profile: {},
+      voteState: {},
+      podiumGhostRefs: [],
+      squadron: [],
+      yesterdayPodium: [],
+    };
     mockFetch(() => jsonResponse(payload));
     const result = await api.getDaily();
     assert.equal(calls[0]?.url, '/api/daily');
@@ -182,6 +203,17 @@ describe('typed API client — failure classification', () => {
     assert.equal(result.ok, false);
     if (!result.ok) {
       assert.equal(result.error.kind, 'parse');
+      assert.equal(result.retryable, false);
+    }
+  });
+
+  test('a malformed successful /daily payload is a non-retryable parse failure', async () => {
+    mockFetch(() => jsonResponse({ date: '2026-07-13', squadron: [] }));
+    const result = await api.getDaily();
+    assert.equal(result.ok, false);
+    if (!result.ok) {
+      assert.equal(result.error.kind, 'parse');
+      assert.equal(result.error.message, 'Malformed daily response');
       assert.equal(result.retryable, false);
     }
   });

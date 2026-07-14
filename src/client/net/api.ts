@@ -63,6 +63,45 @@ function isApiError(value: unknown): value is { status: 'error'; message: string
   );
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isStringRecord(value: unknown): value is Record<string, string> {
+  return isRecord(value) && Object.values(value).every((entry) => typeof entry === 'string');
+}
+
+function isDailyResponse(value: unknown): value is DailyResponse {
+  if (!isRecord(value) || !isRecord(value.sectorDef)) return false;
+  const sector = value.sectorDef;
+  return (
+    typeof value.date === 'string' &&
+    typeof value.serverTime === 'string' &&
+    typeof sector.date === 'string' &&
+    typeof sector.seed === 'number' &&
+    typeof sector.code === 'string' &&
+    typeof sector.name === 'string' &&
+    Array.isArray(sector.elements) &&
+    sector.elements.every((element) => typeof element === 'string') &&
+    Array.isArray(sector.voteOptions) &&
+    sector.voteOptions.length === 2 &&
+    sector.voteOptions.every((option) => typeof option === 'string') &&
+    isRecord(sector.routes) &&
+    isRecord(sector.medalTimes) &&
+    typeof sector.medalTimes.gold === 'number' &&
+    typeof sector.medalTimes.silver === 'number' &&
+    typeof sector.medalTimes.bronze === 'number' &&
+    typeof sector.oneHullSunday === 'boolean' &&
+    typeof sector.mirrorMonday === 'boolean' &&
+    isStringRecord(value.userDayState) &&
+    isStringRecord(value.profile) &&
+    isStringRecord(value.voteState) &&
+    Array.isArray(value.podiumGhostRefs) &&
+    Array.isArray(value.squadron) &&
+    Array.isArray(value.yesterdayPodium)
+  );
+}
+
 function errorMessage(cause: unknown): string {
   return cause instanceof Error ? cause.message : String(cause);
 }
@@ -108,8 +147,16 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<A
 // ─── One function per endpoint (SPEC v2 §8) ────────────────────────────────
 
 /** GET /api/daily */
-export function getDaily(): Promise<ApiResult<DailyResponse>> {
-  return request<DailyResponse>('/daily');
+export async function getDaily(): Promise<ApiResult<DailyResponse>> {
+  const result = await request<unknown>('/daily');
+  if (!result.ok) return result;
+  if (!isDailyResponse(result.data)) {
+    return failure(
+      { kind: 'parse', status: 200, message: 'Malformed daily response' },
+      false,
+    );
+  }
+  return { ok: true, data: result.data };
 }
 
 /** POST /api/submit-run */

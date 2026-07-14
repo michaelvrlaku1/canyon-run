@@ -7,6 +7,7 @@ import {
   type SquadronGhostLoad,
 } from '../game/ghostRace';
 import { getDaily, getLeaderboard, vote } from '../net/api';
+import { entryFailurePanel, type EntryFailurePanel } from '../ui/entryFailure';
 import { MOCK_YESTERDAY } from '../ui/screens/fixtures';
 import type { SectorBoardConfig } from '../ui/screens/viewModels';
 
@@ -71,7 +72,7 @@ export class DailyEntry extends Phaser.Scene {
     const dailyResult = await getDaily();
     if (!dailyResult.ok) {
       this.loading = false;
-      this.renderStatus('UPLINK LOST', 'DAILY SECTOR UNAVAILABLE', true);
+      this.renderFailure(entryFailurePanel(dailyResult));
       return;
     }
 
@@ -83,7 +84,9 @@ export class DailyEntry extends Phaser.Scene {
     ]);
     this.loading = false;
     if (!bestResult.ok || !firstResult.ok || !weekResult.ok) {
-      this.renderStatus('UPLINK LOST', 'BOARD DATA UNAVAILABLE', true);
+      if (!bestResult.ok) this.renderFailure(entryFailurePanel(bestResult, 'BOARD'));
+      else if (!firstResult.ok) this.renderFailure(entryFailurePanel(firstResult, 'BOARD'));
+      else if (!weekResult.ok) this.renderFailure(entryFailurePanel(weekResult, 'BOARD'));
       return;
     }
 
@@ -162,7 +165,19 @@ export class DailyEntry extends Phaser.Scene {
     this.startSectorBoard(this.cachedDaily, boards);
   }
 
-  private renderStatus(label: string, detail: string, retry = false): void {
+  private renderFailure(panel: EntryFailurePanel): void {
+    this.renderStatus(panel.label, panel.detail, panel.actionLabel, () => {
+      if (panel.action === 'retry') void this.loadLiveBoard();
+      else window.location.reload();
+    });
+  }
+
+  private renderStatus(
+    label: string,
+    detail: string,
+    actionLabel?: string,
+    action?: () => void,
+  ): void {
     this.statusObjects.forEach((object) => object.destroy());
     this.statusObjects = [];
     const style = {
@@ -174,10 +189,10 @@ export class DailyEntry extends Phaser.Scene {
       this.add.text(190, 255, label, { ...style, fontSize: '24px', color: '#FFB300' }).setOrigin(0.5),
       this.add.text(190, 296, detail, { ...style, fontSize: '11px', color: '#00D4FF' }).setOrigin(0.5),
     );
-    if (retry) {
+    if (actionLabel && action) {
       this.statusObjects.push(
         this.add
-          .text(190, 350, 'RETRY', {
+          .text(190, 350, actionLabel, {
             ...style,
             fontSize: '17px',
             color: '#0A0E1A',
@@ -186,7 +201,7 @@ export class DailyEntry extends Phaser.Scene {
           })
           .setOrigin(0.5)
           .setInteractive({ useHandCursor: true })
-          .on('pointerdown', () => void this.loadLiveBoard()),
+          .on('pointerdown', action),
       );
     }
   }
