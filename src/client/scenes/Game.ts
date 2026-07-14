@@ -55,9 +55,9 @@ type RenderedSquadronGhost = LoadedSquadronGhost & {
 /** Day 1 feel track: deliberately fixed, hand-shaped, and free of generated content. */
 export class Game extends Phaser.Scene {
   private trackBuilder!: TrackBuilder;
-  private wake!: Phaser.GameObjects.Graphics;
   private speedFx!: Phaser.GameObjects.Graphics;
-  private ship!: Phaser.GameObjects.Graphics;
+  private thrusterFlame!: Phaser.GameObjects.Image;
+  private ship!: Phaser.GameObjects.Image;
   private sparks: Spark[] = [];
   private boostGates: BoostGate[] = [];
   private diamondForks: DiamondFork[] = [];
@@ -204,7 +204,6 @@ export class Game extends Phaser.Scene {
     this.diamondForks = builtTrack.diamondForks;
     this.boostGates = builtTrack.boostGates;
     this.floatingElements = builtTrack.floatingElements;
-    this.createWake();
     this.createSparkPool();
     this.createShip();
     this.createHud();
@@ -303,7 +302,7 @@ export class Game extends Phaser.Scene {
       void this.completeRun(true);
       return;
     }
-    this.drawWake();
+    this.updateThrusterFlame(Math.hypot(this.vx, this.vy));
     this.updateSpeedFx(speed);
     this.updateHud();
 
@@ -326,10 +325,6 @@ export class Game extends Phaser.Scene {
     return this.trackBuilder.diamondGeometryAt(template, branch, progress);
   }
 
-  private createWake(): void {
-    this.wake = this.add.graphics().setDepth(2);
-  }
-
   private floatingElementAvailable(element: FloatingElement): boolean {
     return this.trackBuilder.elementIsAvailable(element, this.diamondForks);
   }
@@ -349,26 +344,21 @@ export class Game extends Phaser.Scene {
   }
 
   private createShip(): void {
-    this.ship = this.add.graphics().setDepth(4);
-    this.drawShip(false);
-  }
-
-  private drawShip(damaged: boolean): void {
-    const hullColor = damaged ? RED : CYAN;
-    const outlineColor = damaged ? RED : 0xe8f1ff;
-    this.ship.clear();
-    this.ship.fillStyle(hullColor, 1);
-    this.ship.fillTriangle(0, -17, -10, 12, 0, 8);
-    this.ship.fillTriangle(0, -17, 10, 12, 0, 8);
-    this.ship.lineStyle(2, outlineColor, 0.95).strokeTriangle(0, -17, -10, 12, 10, 12);
-    this.ship.fillStyle(damaged ? RED : AMBER, 1).fillTriangle(-4, 12, 4, 12, 0, 24);
+    this.thrusterFlame = this.add
+      .image(0, 0, 'thruster-flame')
+      .setOrigin(0.5, 0)
+      .setScale(0.5)
+      .setAlpha(0)
+      .setBlendMode(Phaser.BlendModes.ADD)
+      .setDepth(50);
+    this.ship = this.add.image(0, 0, 'ship').setOrigin(0.5).setScale(0.5).setDepth(51);
   }
 
   private showShipDamageTint(): void {
     const runId = this.runId;
-    this.drawShip(true);
+    this.ship.setAlpha(0.45);
     this.time.delayedCall(120, () => {
-      if (runId === this.runId) this.drawShip(false);
+      if (runId === this.runId) this.ship.setAlpha(1);
     });
   }
 
@@ -873,24 +863,17 @@ export class Game extends Phaser.Scene {
     }
   }
 
-  private drawWake(): void {
-    const speed = Math.hypot(this.vx, this.vy);
-    const tailX = this.ship.x - Math.cos(this.facing) * 16;
-    const tailY = this.ship.y - Math.sin(this.facing) * 16;
-    const wakeLength = 10 + (speed / MAXS) * 19;
-    this.wake.clear();
-    this.wake.lineStyle(5, AMBER, 0.18).lineBetween(
-      tailX,
-      tailY,
-      tailX - Math.cos(this.facing) * wakeLength,
-      tailY - Math.sin(this.facing) * wakeLength,
-    );
-    this.wake.lineStyle(2, AMBER, 0.9).lineBetween(
-      tailX,
-      tailY,
-      tailX - Math.cos(this.facing) * wakeLength * 0.7,
-      tailY - Math.sin(this.facing) * wakeLength * 0.7,
-    );
+  private updateThrusterFlame(speed: number): void {
+    const tailDistance = 24;
+    const normalizedSpeed = Phaser.Math.Clamp(speed / (MAXS + BOOST_V), 0, 1);
+    this.thrusterFlame
+      .setPosition(
+        this.ship.x - Math.cos(this.facing) * tailDistance,
+        this.ship.y - Math.sin(this.facing) * tailDistance,
+      )
+      .setRotation(this.ship.rotation)
+      .setScale(0.5, 0.22 + normalizedSpeed * 0.28)
+      .setAlpha(speed <= 0.5 ? 0 : 0.35 + normalizedSpeed * 0.65);
   }
 
   private updateHud(): void {
@@ -922,7 +905,7 @@ export class Game extends Phaser.Scene {
     this.vx = 0;
     this.vy = 0;
     this.ship.setVisible(false);
-    this.wake.clear();
+    this.thrusterFlame.setAlpha(0);
     this.audioHooks.play('crash');
     this.dnfPending = true;
   }
@@ -981,7 +964,7 @@ export class Game extends Phaser.Scene {
       currentDistance,
       steer,
     });
-    this.drawWake();
+    this.updateThrusterFlame(Math.hypot(this.vx, this.vy));
     this.updateSpeedFx(Math.hypot(this.vx, this.vy));
     this.speedReadout.setText(Math.round(Math.hypot(this.vx, this.vy)).toString().padStart(3, '0'));
 
@@ -1037,6 +1020,7 @@ export class Game extends Phaser.Scene {
     this.state = 'finished';
     this.vx = 0;
     this.vy = 0;
+    this.updateThrusterFlame(0);
     if (outcome === 'stick') {
       this.audioHooks.play('landStick');
       this.statusReadout.setText('PERFECT LANDING  //  −2.50s');
@@ -1342,7 +1326,7 @@ export class Game extends Phaser.Scene {
       .setRotation(0)
       .setAlpha(1)
       .setVisible(true);
-    this.drawShip(false);
+    this.updateThrusterFlame(Math.hypot(this.vx, this.vy));
     this.updateSquadronGhosts(0);
     this.runTelemetry.reset(this.ship.x - this.trackBuilder.layout.telemetryOriginX);
     if (this.diamondForks.length === 0) {
@@ -1352,7 +1336,6 @@ export class Game extends Phaser.Scene {
         this.runTelemetry.recordRoute(index, choice);
       });
     }
-    this.wake.clear();
     this.speedFx.clear();
     this.nearMissFlash.setVisible(false);
     this.tweens.killTweensOf(this.cameras.main);
