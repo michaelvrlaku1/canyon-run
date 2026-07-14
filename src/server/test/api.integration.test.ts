@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { createApi } from '../routes/api';
 import { keys } from '../game/redis';
-import type { RunSubmission, SectorDef } from '../game/types';
+import type { RunSubmission, SectorDef, TelemetryPoint } from '../game/types';
 import { MemoryRedis } from './memory-redis';
 
 const NOW = new Date('2026-07-13T12:00:00.000Z');
@@ -49,6 +49,55 @@ function telemetryFor(sector: SectorDef, forged = false): RunSubmission {
       hullMax: 3,
     },
   };
+}
+
+function realisticTelemetryFor(sector: SectorDef, scrapeCount = 0): RunSubmission {
+  const route = 'L-L';
+  const definition = sector.routes[route];
+  const telemetry: TelemetryPoint[] = [[0, routeXAt(definition, 0), 0]];
+  let distance = 0;
+  let sample = 0;
+  while (distance < definition.pathLength) {
+    sample += 1;
+    const speed = sample >= 20 && sample <= 24 ? 405 : 255;
+    distance = Math.min(definition.pathLength, distance + speed / 10);
+    telemetry.push([sample / 10, routeXAt(definition, distance), distance]);
+  }
+
+  const contactIndexes = Array.from({ length: scrapeCount }, (_, index) => 60 + index * 30);
+  const contactOffset = definition.halfWidth - 10;
+  for (const contactIndex of contactIndexes) {
+    const offsets = [0.25, 0.5, 0.75, 1, 0.75, 0.5, 0.25];
+    offsets.forEach((ratio, offsetIndex) => {
+      const pointIndex = contactIndex - 3 + offsetIndex;
+      const point = telemetry[pointIndex];
+      if (!point) return;
+      telemetry[pointIndex] = [point[0], point[1] + contactOffset * ratio, point[2]];
+    });
+  }
+
+  const scrapeEvents = contactIndexes.map((index) => telemetry[index]!).filter(Boolean);
+  return {
+    route,
+    landing: 'skip',
+    telemetry,
+    scrapeEvents,
+    rawMetrics: {
+      rawTime: telemetry.at(-1)![0],
+      gatesHit: definition.gates,
+      gatesOnChosenRoute: definition.gates,
+      hullRemaining: 3 - scrapeEvents.length,
+      hullMax: 3,
+    },
+  };
+}
+
+function peakTelemetrySpeed(telemetry: TelemetryPoint[]): number {
+  return telemetry.slice(1).reduce((peak, point, index) => {
+    const prior = telemetry[index]!;
+    const speed = Math.hypot(point[1] - prior[1], point[2] - prior[2]) / (point[0] - prior[0]);
+    return Math.max(peak, speed);
+  }, 0);
 }
 
 describe('Canyon Run API integration', () => {
@@ -117,6 +166,7 @@ describe('Canyon Run API integration', () => {
     assert.equal(response.status, 400);
     assert.match(String((await json(response)).message), /impossible/i);
     assert.equal(redis.zsets.get(keys.leaderboard('2026-07-13', 'best')), undefined);
+    assert.equal((await redis.hGetAll(keys.userDay(USER.id, '2026-07-13'))).runs, undefined);
   });
 
   test('POST /submit-run rejects telemetry tampered with an impossible position jump', async () => {
@@ -124,8 +174,14 @@ describe('Canyon Run API integration', () => {
     const daily = await json(await app.request('/daily'));
     const submission = telemetryFor(daily.sectorDef as SectorDef);
     const tamperedIndex = Math.floor(submission.telemetry.length / 2);
-    const point = submission.telemetry[tamperedIndex]!;
-    submission.telemetry[tamperedIndex] = [point[0], point[1] + 1_000, point[2]];
+    for (let index = 0; index < 3; index += 1) {
+      const point = submission.telemetry[tamperedIndex + index]!;
+      submission.telemetry[tamperedIndex + index] = [
+        point[0],
+        point[1] + 1_000 * (index + 1),
+        point[2],
+      ];
+    }
 
     const response = await app.request('/submit-run', {
       method: 'POST',
@@ -136,6 +192,69 @@ describe('Canyon Run API integration', () => {
     assert.equal(response.status, 400);
     assert.match(String((await json(response)).message), /telemetry speed is impossible/i);
     assert.equal(redis.zsets.get(keys.leaderboard('2026-07-13', 'best')), undefined);
+  });
+
+  test('POST /submit-run tolerates one isolated telemetry outlier', async () => {
+    const { app } = setup();
+    const daily = await json(await app.request('/daily'));
+    const submission = telemetryFor(daily.sectorDef as SectorDef);
+    const outlierIndex = Math.floor(submission.telemetry.length / 2);
+    const point = submission.telemetry[outlierIndex]!;
+    submission.telemetry[outlierIndex] = [point[0], point[1] + 100, point[2]];
+
+    const response = await app.request('/submit-run', {
+      method: 'POST',
+      body: JSON.stringify(submission),
+      headers: { 'content-type': 'application/json' },
+    });
+    assert.equal(response.status, 200);
+  });
+
+  test('POST /submit-run accepts a legitimate boost surge and records it on the leaderboard', async () => {
+    const { app } = setup();
+    const daily = await json(await app.request('/daily'));
+    const submission = realisticTelemetryFor(daily.sectorDef as SectorDef);
+    const peakSpeed = peakTelemetrySpeed(submission.telemetry);
+    assert.ok(peakSpeed >= 405 && peakSpeed < 430, `expected a legitimate boost peak, got ${peakSpeed}`);
+
+    const response = await app.request('/submit-run', {
+      method: 'POST',
+      body: JSON.stringify(submission),
+      headers: { 'content-type': 'application/json' },
+    });
+    assert.equal(response.status, 200);
+    const result = await json(response);
+    const leaderboard = await json(await app.request('/leaderboard?board=first'));
+    assert.equal(leaderboard.ownRow.time, result.finalTime);
+  });
+
+  test('POST /submit-run accepts a wall scrape and records it on the leaderboard', async () => {
+    const { app } = setup();
+    const daily = await json(await app.request('/daily'));
+    const submission = realisticTelemetryFor(daily.sectorDef as SectorDef, 1);
+
+    const response = await app.request('/submit-run', {
+      method: 'POST',
+      body: JSON.stringify(submission),
+      headers: { 'content-type': 'application/json' },
+    });
+    assert.equal(response.status, 200);
+    const result = await json(response);
+    const leaderboard = await json(await app.request('/leaderboard?board=first'));
+    assert.equal(leaderboard.ownRow.time, result.finalTime);
+  });
+
+  test('POST /submit-run accepts multiple wall scrapes', async () => {
+    const { app } = setup();
+    const daily = await json(await app.request('/daily'));
+    const submission = realisticTelemetryFor(daily.sectorDef as SectorDef, 2);
+
+    const response = await app.request('/submit-run', {
+      method: 'POST',
+      body: JSON.stringify(submission),
+      headers: { 'content-type': 'application/json' },
+    });
+    assert.equal(response.status, 200);
   });
 
   test('POST /ghost/export and GET /ghost/:code round-trip a PB ghost', async () => {

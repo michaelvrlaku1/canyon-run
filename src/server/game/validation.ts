@@ -3,12 +3,10 @@ import { LANDING } from '../../shared/constants';
 
 export class RunRejected extends Error {}
 
-const finite = (value: number): boolean => Number.isFinite(value);
+const MAX_TELEMETRY_SPEED = 600;
+const MAX_CONSECUTIVE_SPEED_ANOMALIES = 3;
 
-function centerX(sector: SectorDef, routeName: RunSubmission['route'], distance: number): number {
-  const centerline = sector.routes[routeName].centerline;
-  return centerline[Math.min(centerline.length - 1, Math.max(0, Math.round(distance / 100)))]![0];
-}
+const finite = (value: number): boolean => Number.isFinite(value);
 
 export function validateAndScore(input: RunSubmission, sector: SectorDef) {
   const metrics = input.rawMetrics;
@@ -39,6 +37,7 @@ export function validateAndScore(input: RunSubmission, sector: SectorDef) {
   let previousTime = -1;
   let previousX = input.telemetry[0]![1];
   let previousD = input.telemetry[0]![2];
+  let consecutiveSpeedAnomalies = 0;
   for (const point of input.telemetry) {
     if (point.length !== 3 || point.some((value) => !finite(value))) {
       throw new RunRejected('Malformed telemetry point');
@@ -51,7 +50,12 @@ export function validateAndScore(input: RunSubmission, sector: SectorDef) {
       const dt = time - previousTime;
       if (dt < 0.07 || dt > 0.14) throw new RunRejected('Telemetry must be sampled at 10Hz');
       const speed = Math.hypot(x - previousX, distance - previousD) / dt;
-      if (speed > 430) throw new RunRejected('Telemetry speed is impossible');
+      consecutiveSpeedAnomalies = speed > MAX_TELEMETRY_SPEED
+        ? consecutiveSpeedAnomalies + 1
+        : 0;
+      if (consecutiveSpeedAnomalies >= MAX_CONSECUTIVE_SPEED_ANOMALIES) {
+        throw new RunRejected('Telemetry speed is impossible');
+      }
     }
     previousTime = time;
     previousX = x;
@@ -70,15 +74,35 @@ export function validateAndScore(input: RunSubmission, sector: SectorDef) {
   ).length;
   if (gateHits !== metrics.gatesHit) throw new RunRejected('Gate count does not match telemetry');
 
-  let scrapes = 0;
-  let lastScrapeTime = -Infinity;
-  for (const [time, x, distance] of input.telemetry) {
-    if (distance <= route.pathLength && Math.abs(x - centerX(sector, input.route, distance)) > route.halfWidth && time - lastScrapeTime >= 0.8) {
-      scrapes += 1;
-      lastScrapeTime = time;
-    }
+  if (input.scrapeEvents !== undefined && !Array.isArray(input.scrapeEvents)) {
+    throw new RunRejected('Malformed scrape events');
   }
-  const recomputedHull = Math.max(0, metrics.hullMax - scrapes);
+  const scrapeEvents = input.scrapeEvents ?? [];
+  if (scrapeEvents.length > metrics.hullMax) {
+    throw new RunRejected('Scrape event count is impossible');
+  }
+  let previousScrapeTime = -Infinity;
+  for (const event of scrapeEvents) {
+    if (!Array.isArray(event) || event.length !== 3 || event.some((value) => !finite(value))) {
+      throw new RunRejected('Malformed scrape event');
+    }
+    const [time, , distance] = event;
+    const hasNearbyTelemetry = input.telemetry.some(
+      ([sampleTime, , sampleDistance]) =>
+        Math.abs(sampleTime - time) <= 0.15 && Math.abs(sampleDistance - distance) <= 65,
+    );
+    if (
+      time < 0 ||
+      time - previousScrapeTime < 0.75 ||
+      distance < 0 ||
+      distance > route.pathLength ||
+      !hasNearbyTelemetry
+    ) {
+      throw new RunRejected('Scrape event is impossible');
+    }
+    previousScrapeTime = time;
+  }
+  const recomputedHull = Math.max(0, metrics.hullMax - scrapeEvents.length);
   if (recomputedHull !== metrics.hullRemaining) throw new RunRejected('Hull count does not match telemetry');
 
   const postFinish = input.telemetry.filter(([time]) => time > metrics.rawTime + 0.05);

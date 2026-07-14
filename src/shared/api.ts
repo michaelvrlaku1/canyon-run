@@ -13,6 +13,8 @@ export type TelemetryPoint = [t: number, x: number, d: number];
 
 export type RunSubmission = {
   telemetry: TelemetryPoint[];
+  /** Actual scrape contacts, kept separate so telemetry positions remain truthful. */
+  scrapeEvents?: TelemetryPoint[];
   route: Route;
   landing: Landing;
   rawMetrics: {

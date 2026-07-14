@@ -301,11 +301,6 @@ export class Game extends Phaser.Scene {
     this.updateCheckpointSplits(currentDistance);
     if (this.dnfPending) {
       this.dnfPending = false;
-      this.runTelemetry.flushTerminal(
-        this.elapsed,
-        this.ship.x - this.trackBuilder.layout.telemetryOriginX,
-        currentDistance,
-      );
       void this.completeRun(true);
       return;
     }
@@ -600,9 +595,10 @@ export class Game extends Phaser.Scene {
     this.vx -= side * 28;
     this.hull -= 1;
     this.wallScrapes += 1;
-    const serverHalfWidth = this.currentSector.routes['L-L'].halfWidth;
-    this.runTelemetry.markScrape(
-      center - this.trackBuilder.layout.telemetryOriginX + side * (serverHalfWidth + 1),
+    this.runTelemetry.recordScrape(
+      this.elapsed,
+      this.ship.x - this.trackBuilder.layout.telemetryOriginX,
+      Phaser.Math.Clamp(progress, 0, this.trackBuilder.layout.trackLength),
     );
     this.scrapeIFrames = PHYSICS.SCRAPE_IFRAMES;
     this.audioHooks.play('scrape');
@@ -1093,10 +1089,12 @@ export class Game extends Phaser.Scene {
     if (runId !== this.runId) return;
 
     if (!result.ok) {
-      if (result.retryable) {
+      if (result.error.status === 401) {
+        this.showSessionExpired(submission.rawMetrics.rawTime);
+      } else if (result.retryable) {
         this.showSyncFailure(submission.rawMetrics.rawTime);
       } else {
-        this.showSessionExpired(submission.rawMetrics.rawTime);
+        this.showRunRejected(submission.rawMetrics.rawTime, result.error.message);
       }
       return;
     }
@@ -1137,6 +1135,16 @@ export class Game extends Phaser.Scene {
     );
     this.retryButton.setText('↻ REFRESH');
     this.retryAction = () => window.location.reload();
+  }
+
+  private showRunRejected(localTime: number, reason: string): void {
+    this.showEndState(
+      'RUN REJECTED',
+      RED,
+      `RUN REJECTED — ${reason}\nLOCAL TIME  //  ${localTime.toFixed(2)}s`,
+    );
+    this.retryButton.setText('↻ RETRY');
+    this.retryAction = () => this.resetRun();
   }
 
   private showDebrief(result: SubmitRunResponse, dnf: boolean): void {
