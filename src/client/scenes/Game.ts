@@ -117,6 +117,7 @@ export class Game extends Phaser.Scene {
   private landingOutcome: Landing = 'skip';
   private state: EndState = 'racing';
   private lastStampTap = -Infinity;
+  private lastFlashAt = 0;
 
   constructor() {
     super('Game');
@@ -537,6 +538,19 @@ export class Game extends Phaser.Scene {
     return Number(right) - Number(left);
   }
 
+  private guardedFlash(
+    duration: number,
+    r: number,
+    g: number,
+    b: number,
+    minGapMs = 250,
+  ): void {
+    const now = this.time.now;
+    if (now - this.lastFlashAt < minGapMs) return;
+    this.lastFlashAt = now;
+    this.cameras.main.flash(duration, r, g, b, false);
+  }
+
   private resolveWallContact(): void {
     const progress = this.trackBuilder.startY - this.ship.y;
     const activeFork = this.diamondForks.find(
@@ -579,7 +593,7 @@ export class Game extends Phaser.Scene {
     this.audioHooks.play('scrape');
     this.spawnSparks(side);
     this.cameras.main.shake(110, 0.006);
-    this.cameras.main.flash(65, 255, 71, 87, false);
+    this.guardedFlash(65, 255, 71, 87);
     this.hullReadout.setColor('#FFFFFF');
     this.time.delayedCall(90, () => this.hullReadout.setColor('#00D4FF'));
 
@@ -726,7 +740,7 @@ export class Game extends Phaser.Scene {
         this.hull = Math.min(this.hullMax, this.hull + 1);
         this.audioHooks.play('repair');
         this.spawnRepairBurst(element.x, element.y);
-        this.cameras.main.flash(90, 255, 179, 0, false);
+        this.guardedFlash(90, 255, 179, 0);
         this.hullReadout.setColor('#FFFFFF');
         this.statusReadout.setText('HULL RESTORED');
         this.time.delayedCall(420, () => {
@@ -751,7 +765,7 @@ export class Game extends Phaser.Scene {
     this.audioHooks.play('scrape');
     this.spawnSparks(-side);
     this.cameras.main.shake(120, 0.007);
-    this.cameras.main.flash(70, 255, 71, 87, false);
+    this.guardedFlash(70, 255, 71, 87);
     this.hullReadout.setColor('#FFFFFF');
     this.time.delayedCall(90, () => this.hullReadout.setColor('#00D4FF'));
 
@@ -762,7 +776,7 @@ export class Game extends Phaser.Scene {
     this.nearMisses += 1;
     this.audioHooks.play('nearMiss');
     this.nearMissFlash.setText(`CLOSE!  ×${this.nearMisses}`).setVisible(true);
-    this.cameras.main.flash(45, 255, 179, 0, false);
+    this.guardedFlash(45, 255, 179, 0);
     const runId = this.runId;
     this.time.delayedCall(360, () => {
       if (runId === this.runId) this.nearMissFlash.setVisible(false);
@@ -802,7 +816,7 @@ export class Game extends Phaser.Scene {
 
       this.spawnBoostBurst(gate.x, gate.y);
       this.cameras.main.shake(75, 0.004);
-      this.cameras.main.flash(55, 255, 179, 0, false);
+      this.guardedFlash(55, 255, 179, 0);
       this.punchCamera(1.035, 180);
     }
   }
