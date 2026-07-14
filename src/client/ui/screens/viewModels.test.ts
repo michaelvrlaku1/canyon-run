@@ -10,6 +10,7 @@ import {
   landingIcon,
   markCallsign,
   msUntilNextUtcSector,
+  sectorClockState,
   nemesisChip,
   nemesisLine,
   runLabel,
@@ -28,6 +29,19 @@ describe('countdown', () => {
     assert.equal(msUntilNextUtcSector('2026-07-13T16:17:47.000Z'), 27_733_000);
     assert.equal(msUntilNextUtcSector('2026-07-13T00:00:00.000Z'), 86_400_000);
     assert.equal(formatCountdown(msUntilNextUtcSector('2026-07-13T16:17:47.000Z')), '07:42:13');
+  });
+
+  test('UTC rollover flips the countdown and requires a fresh sector/boards fetch', () => {
+    assert.deepEqual(sectorClockState('2026-07-13', '2026-07-13T23:59:59.000Z'), {
+      remainingMs: 1_000,
+      rolledOver: false,
+      shouldRefetch: false,
+    });
+    assert.deepEqual(sectorClockState('2026-07-13', '2026-07-14T00:00:01.000Z'), {
+      remainingMs: 86_399_000,
+      rolledOver: true,
+      shouldRefetch: true,
+    });
   });
 });
 

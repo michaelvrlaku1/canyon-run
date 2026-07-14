@@ -20,6 +20,7 @@ export type SectorBoardConfig = {
   board: LeaderboardResponse;
   nemesis: Nemesis | null;
   onIgnition: () => void;
+  onDayRollover?: () => void;
   onShare?: () => void;
   tomorrow?: TomorrowConfig;
   yesterday?: YesterdayConfig;
@@ -36,6 +37,11 @@ export type DebriefConfig = {
   onExportGhost?: () => void;
   onRouteReport?: () => void;
   onSectorBoard?: () => void;
+  rollover?: {
+    sectorDate: string;
+    serverTime: string;
+    onRollover: () => void;
+  };
 };
 
 /** First-run control-hint overlay (SPEC §9 S3 control hints). */
@@ -56,6 +62,23 @@ export function formatCountdown(ms: number): string {
   const total = Math.floor(Math.max(0, ms) / 1000);
   const pad = (n: number): string => String(n).padStart(2, '0');
   return `${pad(Math.floor(total / 3600))}:${pad(Math.floor((total % 3600) / 60))}:${pad(total % 60)}`;
+}
+
+export type SectorClockState = {
+  remainingMs: number;
+  rolledOver: boolean;
+  shouldRefetch: boolean;
+};
+
+/** Server-aligned countdown state; crossing into a newer UTC date invalidates the day. */
+export function sectorClockState(sectorDate: string, serverNowISO: string): SectorClockState {
+  const currentDate = serverNowISO.slice(0, 10);
+  const rolledOver = currentDate > sectorDate;
+  return {
+    remainingMs: msUntilNextUtcSector(serverNowISO),
+    rolledOver,
+    shouldRefetch: rolledOver,
+  };
 }
 
 // ─── Landing glyphs (SPEC §5.1) ──────────────────────────────────────────────

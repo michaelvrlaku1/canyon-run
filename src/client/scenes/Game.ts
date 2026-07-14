@@ -1139,6 +1139,15 @@ export class Game extends Phaser.Scene {
       onRetry: () => this.retryFromDebrief(),
       onShare: () => void shareResultCard(buildCard()),
       onExportGhost: () => void this.exportGhostCard(buildCard),
+      ...(this.dailyResponse
+        ? {
+            rollover: {
+              sectorDate: this.dailyResponse.date,
+              serverTime: this.dailyResponse.serverTime,
+              onRollover: () => this.refreshForNewDay(),
+            },
+          }
+        : {}),
       ...('routeReport' in result
         ? { onRouteReport: () => void shareResultCard(this.formatRouteReport(result)) }
         : {}),
@@ -1163,6 +1172,14 @@ export class Game extends Phaser.Scene {
       this.routeChoices[index] = choice;
       this.runTelemetry.recordRoute(index, choice);
     });
+  }
+
+  private refreshForNewDay(): void {
+    this.debriefOpen = false;
+    this.registry.remove('liveBoards');
+    this.registry.remove(SQUADRON_GHOST_LOAD_KEY);
+    this.scene.stop('Debrief');
+    this.scene.start('DailyEntry');
   }
 
   private retryFromDebrief(): void {

@@ -13,6 +13,7 @@ import {
   markCallsign,
   msUntilNextUtcSector,
   nemesisChip,
+  sectorClockState,
   sectorHeader,
   type SectorBoardConfig,
 } from './viewModels';
@@ -23,6 +24,8 @@ export class SectorBoard extends Phaser.Scene {
   private config!: SectorBoardConfig;
   private countdownText!: Phaser.GameObjects.Text;
   private remainingMs = 0;
+  private serverOffsetMs = 0;
+  private rolloverHandled = false;
 
   constructor() {
     super('SectorBoard');
@@ -43,6 +46,7 @@ export class SectorBoard extends Phaser.Scene {
     this.text(14, 48, `ELEMENTS: ${daily.sectorDef.elements.join(' · ')}`, 9, COLOR.muted);
 
     // Live countdown to the next UTC sector.
+    this.serverOffsetMs = Date.parse(daily.serverTime) - Date.now();
     this.remainingMs = msUntilNextUtcSector(daily.serverTime);
     this.text(14, 74, 'NEXT SECTOR IN', 8, COLOR.muted);
     this.countdownText = this.text(120, 70, formatCountdown(this.remainingMs), 15, COLOR.amber, 'bold');
@@ -50,8 +54,14 @@ export class SectorBoard extends Phaser.Scene {
       delay: 1000,
       loop: true,
       callback: () => {
-        this.remainingMs = Math.max(0, this.remainingMs - 1000);
+        const serverNow = new Date(Date.now() + this.serverOffsetMs).toISOString();
+        const clock = sectorClockState(daily.date, serverNow);
+        this.remainingMs = clock.remainingMs;
         this.countdownText.setText(formatCountdown(this.remainingMs));
+        if (clock.shouldRefetch && !this.rolloverHandled) {
+          this.rolloverHandled = true;
+          this.config.onDayRollover?.();
+        }
       },
     });
 

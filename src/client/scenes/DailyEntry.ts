@@ -112,6 +112,7 @@ export class DailyEntry extends Phaser.Scene {
       daily,
       board: boards.best,
       nemesis: nemesisFromBestBoard(boards.best),
+      onDayRollover: () => this.refreshForNewDay(),
       onIgnition: () => {
         this.game.scene.start('Game', { daily });
         // Keep audio in this gesture, but never make race start depend on it.
@@ -163,6 +164,14 @@ export class DailyEntry extends Phaser.Scene {
       userDayState: { ...daily.userDayState, votedFor: option },
     };
     this.startSectorBoard(this.cachedDaily, boards);
+  }
+
+  private refreshForNewDay(): void {
+    this.cachedDaily = null;
+    this.registry.remove('liveBoards');
+    this.registry.remove(SQUADRON_GHOST_LOAD_KEY);
+    this.game.scene.stop('SectorBoard');
+    this.game.scene.start('DailyEntry');
   }
 
   private renderFailure(panel: EntryFailurePanel): void {

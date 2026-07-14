@@ -6,7 +6,7 @@ import Phaser from 'phaser';
 import { sessionAudio } from '../../game/audioHooks';
 import { formatMedalLine } from '../resultCard';
 import { COLOR, FONT, VIEW } from './theme';
-import { nemesisLine, runLabel, type DebriefConfig } from './viewModels';
+import { nemesisLine, runLabel, sectorClockState, type DebriefConfig } from './viewModels';
 
 export class Debrief extends Phaser.Scene {
   private config!: DebriefConfig;
@@ -22,6 +22,7 @@ export class Debrief extends Phaser.Scene {
   create(): void {
     const { run, medal, nemesis } = this.config;
     this.cameras.main.setBackgroundColor(COLOR.navy);
+    this.watchForDayRollover();
 
     this.text(190, 60, 'DEBRIEF', 12, COLOR.muted, 'bold').setOrigin(0.5);
 
@@ -63,6 +64,24 @@ export class Debrief extends Phaser.Scene {
     // RETRY (primary, thumb-zone bottom-right) + SHARE.
     this.button(VIEW.W - 15, VIEW.H - 16, '↻ RETRY', COLOR.navy, COLOR.cyan, this.config.onRetry).setOrigin(1, 1);
     this.button(15, VIEW.H - 16, 'SHARE', COLOR.text, '#1B2740', this.config.onShare).setOrigin(0, 1);
+  }
+
+  private watchForDayRollover(): void {
+    const rollover = this.config.rollover;
+    if (!rollover) return;
+    const serverOffsetMs = Date.parse(rollover.serverTime) - Date.now();
+    let handled = false;
+    this.time.addEvent({
+      delay: 1000,
+      loop: true,
+      callback: () => {
+        if (handled) return;
+        const serverNow = new Date(Date.now() + serverOffsetMs).toISOString();
+        if (!sectorClockState(rollover.sectorDate, serverNow).shouldRefetch) return;
+        handled = true;
+        rollover.onRollover();
+      },
+    });
   }
 
   private text(x: number, y: number, value: string, size: number, color: string, style = 'normal'): Phaser.GameObjects.Text {
