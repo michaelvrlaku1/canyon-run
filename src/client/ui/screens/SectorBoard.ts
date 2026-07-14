@@ -1,10 +1,10 @@
-// src/client/ui/screens/SectorBoard.ts — SPEC §9 S2 (home). Elevated board
-// surface with the sacred First Run state and a compact BEST TIME preview.
+// src/client/ui/screens/SectorBoard.ts — SPEC §9 S2 (home). The daily hook is
+// the immutable FIRST RUN, supported by yesterday → today → tomorrow retention.
 import Phaser from 'phaser';
 import { sessionAudio } from '../../game/audioHooks';
 import { renderLeaderboardHeader, renderLeaderboardRow } from './LeaderboardGrid';
-import { renderPanel } from './panel';
-import { COLOR, PANEL_PAD, SAFE_WIDTH, textStyle, type TypeStep, VIEW } from './theme';
+import { renderDashedPanel, renderPanel } from './panel';
+import { COLOR, PANEL_PAD, SAFE_WIDTH, textStyle, type TypeStep } from './theme';
 import { renderTomorrowPanel } from './TomorrowPanel';
 import { renderYesterdayPanel } from './YesterdayPanel';
 import {
@@ -14,7 +14,6 @@ import {
   msUntilNextUtcSector,
   nemesisChip,
   sectorClockState,
-  sectorHeader,
   truncateWithEllipsis,
   type SectorBoardConfig,
 } from './viewModels';
@@ -27,6 +26,7 @@ const INNER_W = PANEL_W - PANEL_PAD * 2;
 export class SectorBoard extends Phaser.Scene {
   private config!: SectorBoardConfig;
   private countdownText!: Phaser.GameObjects.Text;
+  private ghostStatusText!: Phaser.GameObjects.Text;
   private remainingMs = 0;
   private serverOffsetMs = 0;
   private rolloverHandled = false;
@@ -40,28 +40,34 @@ export class SectorBoard extends Phaser.Scene {
   }
 
   create(): void {
-    const { daily, nemesis } = this.config;
+    const { daily, nemesis: nemesisData } = this.config;
     this.cameras.main.setBackgroundColor(COLOR.navy);
     this.input.once('pointerdown', () => sessionAudio.startMusic());
     this.input.keyboard?.once('keydown', () => sessionAudio.startMusic());
 
-    // Sector hero plate: one calm cyan glow, top-lit depth, no looping motion.
-    renderPanel(this, PANEL_X, 12, PANEL_W, 66, { glowColor: 0x00d4ff, glowAlpha: 0.1 });
-    const header = truncateWithEllipsis(sectorHeader(daily.sectorDef.code, daily.sectorDef.name), 29);
-    this.text(INNER_X, 22, header, 'section', COLOR.cyan);
+    // Cyan radial approximation sits under a top-lit rounded sector plate.
+    renderPanel(this, PANEL_X, 10, PANEL_W, 72, { glowColor: 0x00d4ff, glowAlpha: 0.11 });
+    this.text(INNER_X, 17, `SECTOR ${daily.sectorDef.code}`, 'label', COLOR.muted);
+    const sectorName = this.text(
+      INNER_X,
+      26,
+      truncateWithEllipsis(daily.sectorDef.name, 22),
+      'hero',
+      COLOR.cyan,
+    );
+    sectorName.setScale(Math.min(0.72, 205 / Math.max(1, sectorName.width)));
     this.text(
       INNER_X,
-      52,
-      `ELEMENTS: ${daily.sectorDef.elements.join(' · ')}`,
+      65,
+      daily.sectorDef.elements.map((element) => element.replace(/_/g, ' ')).join(' · '),
       'meta',
-      COLOR.muted,
-    ).setWordWrapWidth(208);
+      COLOR.dim,
+    ).setWordWrapWidth(205);
 
-    // Live, server-aligned countdown. Text updates only; it never flashes.
     this.serverOffsetMs = Date.parse(daily.serverTime) - Date.now();
     this.remainingMs = msUntilNextUtcSector(daily.serverTime);
-    this.text(340, 43, 'NEXT SECTOR', 'meta', COLOR.muted).setOrigin(1, 0);
-    this.countdownText = this.text(340, 55, formatCountdown(this.remainingMs), 'section', COLOR.amber)
+    this.text(352, 18, 'NEXT SECTOR', 'meta', COLOR.muted).setOrigin(1, 0);
+    this.countdownText = this.text(352, 31, formatCountdown(this.remainingMs), 'section', COLOR.amber)
       .setOrigin(1, 0);
     this.time.addEvent({
       delay: 1000,
@@ -78,36 +84,39 @@ export class SectorBoard extends Phaser.Scene {
       },
     });
 
-    const chip = nemesisChip(nemesis);
-    if (chip) {
-      renderPanel(this, PANEL_X, 84, PANEL_W, 20, { borderColor: 0xff4757, borderAlpha: 0.45 });
-      this.text(190, 94, chip, 'label', COLOR.red).setOrigin(0.5);
+    const nemesis = nemesisChip(nemesisData);
+    if (nemesis) {
+      renderPanel(this, PANEL_X, 87, PANEL_W, 18, { borderColor: 0xff4757, borderAlpha: 0.24 });
+      this.text(190, 96, nemesis, 'meta', COLOR.red).setOrigin(0.5);
     }
 
     this.renderFirstRunChip(daily.userDayState);
     this.renderMiniBoard();
+    this.renderGhostCodeLoader();
 
-    // Existing between-days surfaces keep their behavior and move only enough
-    // to make room for the denser shared mini-board.
-    if (this.config.yesterday) renderYesterdayPanel(this, this.config.yesterday, 312);
-    if (this.config.tomorrow) renderTomorrowPanel(this, this.config.tomorrow, 406);
+    // Prize-category features remain functional, now seated on the same panel system.
+    if (this.config.yesterday) renderYesterdayPanel(this, this.config.yesterday, 362);
+    if (this.config.tomorrow) renderTomorrowPanel(this, this.config.tomorrow, 442);
 
     if (!this.config.yesterday) {
       this.text(
         190,
-        520,
+        425,
         `THE ${daily.sectorDef.name} RETIRES AT 00:00 UTC — FIRST RUNS ARE FOREVER.`,
         'meta',
         COLOR.muted,
       ).setOrigin(0.5).setWordWrapWidth(SAFE_WIDTH);
     }
 
-    // Existing thumb-zone positions are unchanged.
-    this.button(VIEW.W - 15, VIEW.H - 16, 'IGNITION', COLOR.navy, COLOR.cyan, this.config.onIgnition)
-      .setOrigin(1, 1);
     if (this.config.onShare) {
-      this.button(15, VIEW.H - 16, 'SHARE', COLOR.text, '#1B2740', this.config.onShare).setOrigin(0, 1);
+      const share = this.text(352, 531, 'SHARE', 'label', COLOR.amber).setOrigin(1, 0);
+      share.setInteractive({ useHandCursor: true }).on('pointerdown', () => {
+        sessionAudio.play('uiTap');
+        this.press(share);
+        this.config.onShare?.();
+      });
     }
+    this.renderIgnition();
   }
 
   private renderFirstRunChip(userDayState: Record<string, string>): void {
@@ -115,42 +124,39 @@ export class SectorBoard extends Phaser.Scene {
     const locked = state.status === 'locked';
     const accent = locked ? COLOR.green : COLOR.amber;
     const accentHex = locked ? 0x4ade80 : 0xffb300;
-    renderPanel(this, PANEL_X, 110, PANEL_W, 54, { borderColor: accentHex, borderAlpha: 0.55 });
-    this.text(INNER_X, 121, locked ? 'FIRST RUN · LOCKED' : 'FIRST RUN · ONE SHOT', 'section', accent);
+    renderPanel(this, PANEL_X, 110, PANEL_W, 64, {
+      borderColor: accentHex,
+      borderAlpha: 0.42,
+      glowColor: accentHex,
+      glowAlpha: 0.12,
+    });
+    this.text(INNER_X, 117, 'FIRST RUN · ONE SHOT', 'label', COLOR.muted);
+    this.text(INNER_X, 131, locked ? 'LOCKED' : 'NOT YET FLOWN', 'section', accent);
     const landing = landingCell(state.landing);
     if (locked) {
-      const time = this.text(INNER_X, 145, state.timeText ?? '—', 'meta', accent);
-      const landingX = INNER_X + time.width + 7;
-      if (landing.glyph) this.text(landingX, 145, landing.glyph, 'meta', landing.color);
-      this.text(landingX + (landing.glyph ? 16 : 0), 145, '— IMMUTABLE', 'meta', accent);
+      const time = this.text(INNER_X, 153, state.timeText ?? '—', 'row', accent, 700);
+      const landingX = INNER_X + time.width + 8;
+      if (landing.glyph) this.text(landingX, 153, landing.glyph, 'row', landing.color, 700);
+      this.text(landingX + (landing.glyph ? 18 : 0), 153, 'IMMUTABLE', 'meta', COLOR.muted);
     } else {
-      this.text(INNER_X, 145, 'NOT YET FLOWN — RECORDED FOREVER', 'meta', accent);
+      this.text(INNER_X, 154, 'YOUR FIRST FINISH IS RECORDED FOREVER', 'meta', COLOR.muted);
     }
-    this.text(340, 123, '⚿', 'section', accent).setOrigin(1, 0);
+    this.text(341, 130, '🔒', 'section', accent).setOrigin(1, 0);
   }
 
   private renderMiniBoard(): void {
     const { board } = this.config;
-    renderPanel(this, PANEL_X, 171, PANEL_W, 132);
-    this.text(INNER_X, 179, 'BEST TIME', 'label', COLOR.muted);
+    renderPanel(this, PANEL_X, 180, PANEL_W, 130);
+    this.text(INNER_X, 188, 'FIRST RUN LEADERS', 'label', COLOR.amber);
+    this.text(352, 188, 'TOP 2 + YOU', 'meta', COLOR.dim).setOrigin(1, 0);
 
-    this.text(354, 179, 'TOP 2 + YOU', 'meta', COLOR.dim).setOrigin(1, 0);
-    const fullBoard = this.text(354, 289, 'FULL BOARD ▸', 'label', COLOR.cyan).setOrigin(1, 0);
-    if (this.config.onOpenLeaderboards) {
-      fullBoard.setInteractive({ useHandCursor: true }).on('pointerdown', () => {
-        sessionAudio.play('uiTap');
-        this.press(fullBoard);
-        this.config.onOpenLeaderboards?.();
-      });
-    }
-
-    renderLeaderboardHeader(this, INNER_X, 202);
+    renderLeaderboardHeader(this, INNER_X, 210);
     const topRows = board.rows
-      .filter((row) => row.userId !== board.ownRow?.userId)
+      .filter((row) => row.userId !== board.ownRow?.userId && !row.isSquadron)
       .slice(0, 2);
     const displayRows = board.ownRow ? [...topRows, board.ownRow] : topRows;
     displayRows.forEach((row, index) => {
-      const targetY = 222 + index * 26;
+      const targetY = 230 + index * 25;
       const rendered = renderLeaderboardRow(this, row, targetY, {
         innerX: INNER_X,
         innerWidth: INNER_W,
@@ -160,18 +166,74 @@ export class SectorBoard extends Phaser.Scene {
       rendered.setAlpha(0).setY(targetY + 8);
       this.tweens.add({
         targets: rendered,
-        alpha: row.isSquadron ? 0.7 : 1,
+        alpha: 1,
         y: targetY,
         duration: 500,
         delay: index * 50,
         ease: 'Sine.easeOut',
       });
     });
-
     if (!board.ownRow) {
-      this.text(190, 276, '— FLY TODAY\'S SECTOR TO CLAIM YOUR ROW —', 'meta', COLOR.dim)
+      this.text(190, 281, '— FLY TODAY\'S SECTOR TO CLAIM YOUR ROW —', 'meta', COLOR.dim)
         .setOrigin(0.5);
     }
+
+    const fullBoard = this.text(352, 295, 'FULL BOARD ▸', 'label', COLOR.cyan).setOrigin(1, 0);
+    if (this.config.onOpenLeaderboards) {
+      fullBoard.setInteractive({ useHandCursor: true }).on('pointerdown', () => {
+        sessionAudio.play('uiTap');
+        this.press(fullBoard);
+        this.config.onOpenLeaderboards?.();
+      });
+    }
+  }
+
+  private renderGhostCodeLoader(): void {
+    renderDashedPanel(this, PANEL_X, 316, PANEL_W, 40);
+    this.text(INNER_X, 322, 'GHOST CODE', 'label', COLOR.muted);
+    this.ghostStatusText = this.text(INNER_X, 337, 'PASTE A RIVAL\'S CODE', 'meta', COLOR.text);
+    const load = this.text(352, 329, 'LOAD ▸', 'label', COLOR.cyan).setOrigin(1, 0);
+    const zone = this.add.zone(190, 336, PANEL_W, 40).setInteractive({ useHandCursor: true });
+    zone.on('pointerdown', () => {
+      sessionAudio.play('uiTap');
+      this.press(load);
+      void this.promptForGhostCode();
+    });
+  }
+
+  private async promptForGhostCode(): Promise<void> {
+    const code = globalThis.prompt?.('Paste a Canyon Run ghost code')?.trim();
+    if (!code) return;
+    if (!this.config.onLoadGhostCode) {
+      this.ghostStatusText.setText('GHOST LOADER OFFLINE');
+      return;
+    }
+    this.ghostStatusText.setText('LOADING GHOST…').setColor(COLOR.amber);
+    try {
+      const message = await this.config.onLoadGhostCode(code);
+      if (message) this.ghostStatusText.setText(message).setColor(COLOR.red);
+    } catch {
+      this.ghostStatusText.setText('GHOST UPLINK LOST — RETRY').setColor(COLOR.red);
+    }
+  }
+
+  private renderIgnition(): void {
+    const panel = renderPanel(this, PANEL_X, 542, PANEL_W, 46, {
+      borderColor: 0x00d4ff,
+      borderAlpha: 0.52,
+      glowColor: 0x00d4ff,
+      glowAlpha: 0.055,
+    });
+    panel.fillStyle(0x00d4ff, 0.08);
+    panel.fillRoundedRect(PANEL_X + 1, 543, PANEL_W - 2, 44, 11);
+    const label = this.text(190, 565, '▶  IGNITION', 'section', COLOR.cyan).setOrigin(0.5);
+    this.add.zone(190, 565, PANEL_W, 46)
+      .setInteractive({ useHandCursor: true })
+      .on('pointerdown', () => {
+        sessionAudio.play('uiTap');
+        this.press(label);
+        this.config.onIgnition();
+      });
   }
 
   private text(
@@ -194,25 +256,5 @@ export class SectorBoard extends Phaser.Scene {
       yoyo: true,
       ease: 'Sine.easeOut',
     });
-  }
-
-  private button(
-    x: number,
-    y: number,
-    value: string,
-    color: string,
-    bg: string,
-    onClick: () => void,
-  ): Phaser.GameObjects.Text {
-    const button = this.text(x, y, value, 'section', color)
-      .setPadding(18, 13)
-      .setBackgroundColor(bg)
-      .setInteractive({ useHandCursor: true });
-    button.on('pointerdown', () => {
-      sessionAudio.play('uiTap');
-      this.press(button);
-      onClick();
-    });
-    return button;
   }
 }

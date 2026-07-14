@@ -89,6 +89,22 @@ export const MOCK_BEST_BOARD: LeaderboardResponse = {
   ownRow: BOARD_ROWS[2] ?? null, // ALFA
 };
 
+const FIRST_ROWS: LeaderboardRow[] = BOARD_ROWS.filter((row) => !row.isSquadron).map(
+  (row, index) => ({
+    rank: index + 1,
+    userId: row.userId,
+    callsign: row.callsign ?? '—',
+    time: row.time ?? 0,
+    route: row.route ?? '',
+    landing: row.landing ?? 'skip',
+  }),
+);
+
+export const MOCK_FIRST_BOARD: LeaderboardResponse = {
+  rows: FIRST_ROWS,
+  ownRow: FIRST_ROWS.find((row) => row.userId === 't2_alfa') ?? null,
+};
+
 // The entity immediately above ALFA on BEST TIME → DUSTRUNNER (human).
 export const MOCK_NEMESIS: Nemesis = {
   id: 't2_dust',
@@ -156,7 +172,7 @@ const noop = (): void => {};
 
 export const sectorBoardFixture = (overrides: Partial<SectorBoardConfig> = {}): SectorBoardConfig => ({
   daily: MOCK_DAILY,
-  board: MOCK_BEST_BOARD,
+  board: MOCK_FIRST_BOARD,
   nemesis: MOCK_NEMESIS,
   onIgnition: noop,
   onShare: noop,

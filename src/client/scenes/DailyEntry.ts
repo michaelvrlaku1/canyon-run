@@ -6,7 +6,8 @@ import {
   SQUADRON_GHOST_LOAD_KEY,
   type SquadronGhostLoad,
 } from '../game/ghostRace';
-import { getDaily, getLeaderboard, vote } from '../net/api';
+import { ghostReplay } from '../game/ghostReplay';
+import { getDaily, getGhost, getLeaderboard, vote } from '../net/api';
 import { entryFailurePanel, type EntryFailurePanel } from '../ui/entryFailure';
 import { MOCK_YESTERDAY } from '../ui/screens/fixtures';
 import { fitSingleLineFontSize, SAFE_WIDTH } from '../ui/screens/theme';
@@ -111,7 +112,7 @@ export class DailyEntry extends Phaser.Scene {
     }
     const config: SectorBoardConfig = {
       daily,
-      board: boards.best,
+      board: boards.first,
       nemesis: nemesisFromBestBoard(boards.best),
       onDayRollover: () => this.refreshForNewDay(),
       onIgnition: () => {
@@ -122,6 +123,26 @@ export class DailyEntry extends Phaser.Scene {
         } catch {
           // Missing or unplayable audio is intentionally a silent no-op.
         }
+      },
+      onLoadGhostCode: async (rawCode) => {
+        const code = rawCode.trim();
+        const result = await getGhost(code);
+        if (!result.ok) return 'CODE NOT FOUND — CHECK AND RETRY';
+        const current = this.registry.get(SQUADRON_GHOST_LOAD_KEY) as SquadronGhostLoad | undefined;
+        const existing = current?.date === daily.date ? current.promise : Promise.resolve([]);
+        const imported = {
+          callsign: result.data.callsign,
+          ghostRef: code,
+          replay: ghostReplay(result.data),
+        };
+        this.registry.set(SQUADRON_GHOST_LOAD_KEY, {
+          date: daily.date,
+          promise: existing.then((ghosts) => [
+            imported,
+            ...ghosts.filter((ghost) => ghost.ghostRef !== code),
+          ]),
+        } satisfies SquadronGhostLoad);
+        this.game.scene.start('Game', { daily });
       },
       tomorrow: {
         // DailyResponse does not yet expose tomorrow's code or confirmed element.

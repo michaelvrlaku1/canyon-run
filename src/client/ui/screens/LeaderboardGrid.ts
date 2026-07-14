@@ -69,7 +69,16 @@ export function renderLeaderboardRow(
 
   if (own) {
     const background = scene.add.graphics();
-    background.fillGradientStyle(0x2a2410, 0x2a2410, 0x0b1120, 0x0b1120, 0.92);
+    background.fillGradientStyle(
+      0x2a2410,
+      0x0b1120,
+      0x2a2410,
+      0x0b1120,
+      0.94,
+      0.94,
+      0.94,
+      0.94,
+    );
     background.fillRoundedRect(-4, -ROW_H / 2 + 1, context.innerWidth + 8, ROW_H - 2, 6);
     background.fillStyle(0xffb300, 1);
     background.fillRoundedRect(-4, -ROW_H / 2 + 4, 3, ROW_H - 8, 2);

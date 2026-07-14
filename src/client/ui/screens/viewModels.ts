@@ -25,6 +25,7 @@ export type SectorBoardConfig = {
   onShare?: () => void;
   onOpenLeaderboards?: () => void;
   onLoadGhost?: (ghostRef: string) => void;
+  onLoadGhostCode?: (code: string) => Promise<string | void>;
   tomorrow?: TomorrowConfig;
   yesterday?: YesterdayConfig;
 };
