@@ -182,11 +182,7 @@ export class GameService {
     const [{ sector, squadron }, profile] = await Promise.all([this.sector(date), this.profile(user)]);
     const dayKey = keys.userDay(user.id, date);
     const scored = validateAndScore(input, sector);
-    const runNumber = await this.redis.hIncrBy(dayKey, 'runs', 1);
-    if (runNumber > 40) {
-      await this.redis.hIncrBy(dayKey, 'runs', -1);
-      throw new RunRejected('Daily submit limit exceeded');
-    }
+    await this.redis.hIncrBy(dayKey, 'runs', 1);
     if (input.rawMetrics.dnf) {
       return { ...scored, landing: input.landing, dailyCAI: numeric((await this.redis.hGetAll(dayKey)).dailyCAI), isFirstRun: false, pbImproved: false };
     }

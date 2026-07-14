@@ -365,6 +365,23 @@ describe('Canyon Run API integration', () => {
     }
   });
 
+  test('POST /submit-run accepts 41 consecutive legitimate runs in one UTC day', async () => {
+    const { app, redis } = setup();
+    const daily = await json(await app.request('/daily'));
+    const submission = telemetryFor(daily.sectorDef as SectorDef);
+
+    for (let run = 1; run <= 41; run += 1) {
+      const response = await app.request('/submit-run', {
+        method: 'POST',
+        body: JSON.stringify(submission),
+        headers: { 'content-type': 'application/json' },
+      });
+      assert.equal(response.status, 200, `expected legitimate run ${run} to succeed`);
+    }
+
+    assert.equal((await redis.hGetAll(keys.userDay(USER.id, '2026-07-13'))).runs, '41');
+  });
+
   test('POST /ghost/export and GET /ghost/:code round-trip a PB ghost', async () => {
     const { app } = setup();
     const daily = await json(await app.request('/daily'));

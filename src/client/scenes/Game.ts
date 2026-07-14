@@ -1069,9 +1069,9 @@ export class Game extends Phaser.Scene {
     console.log(JSON.stringify(submission));
     console.info('[Canyon Run telemetry]', JSON.stringify(this.runTelemetry.diagnostics()));
     this.showEndState(
-      dnf ? 'DNF' : 'RUN COMPLETE',
-      dnf ? RED : AMBER,
-      `${dnf ? 'DNF' : 'TIME'}  //  ${this.elapsed.toFixed(2)}s\nTRANSMITTING RUN DATA`,
+      'SUBMITTING',
+      AMBER,
+      `LOCAL TIME  //  ${this.elapsed.toFixed(2)}s\nVERIFYING RUN DATA`,
     );
     this.retryButton.setVisible(false);
 
