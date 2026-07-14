@@ -1,5 +1,39 @@
 # PROGRESS LOG — Canyon Run
 
+Running log, newest first. Each session appends what it built and how it verified.
+
+---
+
+## 2026-07-14 — Feature-complete; board refinement in progress
+
+**Status: feature-complete.** The Day-1 "NOT STARTED" list is done; the game is a full
+daily loop end to end.
+
+- **110 tests passing** (`npm run test` green), type-clean, lint-clean, builds.
+- **Backend complete:** all 8 API endpoints, Redis wiring (SPEC §7 + amendment),
+  deterministic UTC daily sectors, telemetry-based score recompute + forged-run rejection,
+  FIRST RUN / BEST TIME / WEEKLY boards with First Run immutability, Phantom Squadron
+  (5 AI ghosts), nemesis + capped rivalry bonuses, ghost export/claim, Tomorrow Vote,
+  First Wave registry.
+- **Client complete:** seeded authored daily track with forks + pickups, boost gates,
+  hazards, juice, The Landing (docking-bay finish), live `/api/daily` + run submission +
+  boards, UTC rollover refetch, and the meta screens — SectorBoard, Debrief, HowTo,
+  Tomorrow Vote, Yesterday podium, Result Card share + near-miss copy, First Wave.
+- **Audio DONE:** `music.mp3` installed and playing in-game (mute toggle honored); the
+  5 core SFX (boost, scrape, crash, repair, finish) are committed and wired to events.
+- **Strobe fix DONE:** race-flash cooldown landed (`fix/race-flash-cooldown`, merged).
+- **Ghost ships DONE:** squadron/PB/podium ghosts render on-track via `ghostReplay`.
+
+**Active work — board refinement (Codex, `client/board-refinement`):** elevate
+SectorBoard/Debrief and build the dedicated Leaderboards screen (S7 — FIRST RUN /
+BEST TIME / WEEKLY tabs). Spec'd in `BOARD_SPEC.md`.
+
+**Remaining before submit:** graphics/art upgrade (replace placeholder ship/gates/
+backgrounds — the anti-"AI-slop" pass), then submission polish (scripted playtest per
+`RIAN_TEST_SCRIPT.md`, 380px QA sweep, demo video, Devpost + listing).
+
+---
+
 ## Day 1 — Racer feel (`client/racer-feel`)
 
 Built the client-only empty-track feel slice:
@@ -44,10 +78,7 @@ Verification completed:
 10. On desktop, repeat steering with A/D and arrow keys, then press R from an end
     state to confirm keyboard retry.
 
-### Repository setup note
-
-This branch was created before the Devvit scaffold commits and therefore does not
-contain the tracked root `package.json`, Vite config, or server scaffold. Client code
-was verified against scaffold commit `af9ef36` in an isolated worktree without
-modifying server/shared files. Integrate this branch onto the scaffold-bearing branch
-before the root-level `npm run build` / live playtest can consume it normally.
+_Historical note: this Day-1 branch predated the Devvit scaffold commits and was
+verified in an isolated worktree. The scaffold (root `package.json`, Vite config, server)
+has since been integrated onto `main` — the root-level `npm run build` / live playtest
+run normally now._
