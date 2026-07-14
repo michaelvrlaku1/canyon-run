@@ -2,6 +2,10 @@
 
 Running log, newest first. Each session appends what it built and how it verified.
 
+## SUGGESTIONS
+
+Park parked / post-launch ideas here — do not build them pre-submission.
+
 ---
 
 ## 2026-07-14 — Feature-complete; board refinement in progress
