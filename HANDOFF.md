@@ -62,7 +62,7 @@ the map to them.
 8. **ART_PACK.md / ART_DIRECTION_RIAN.md** — art direction + image prompts (later).
 9. **MUSIC_PACK.md** — ElevenLabs audio prompts (later).
 
-## 4. CURRENT STATE (as of end of Day 0/1 session — 2026-07-13)
+## 4. CURRENT STATE (feature-complete — updated 2026-07-14)
 
 **DONE and verified:**
 - ✅ Devvit pipeline live (template runs in a Reddit post — "Gate 0" passed).
@@ -91,20 +91,37 @@ the map to them.
 - ✅ Git: milestone committed (`88b13de merge: backend core into main`), optionally
   tagged `day1-complete`.
 
-**PLAYTEST VERDICT (Day 1, on a real phone):**
-- Drift feel: GOOD. Controls: GOOD. Instant retry: GOOD (fast restart).
-- **Not fun yet** — it's a bare corridor with no content.
-- **Boost:** the player saw no boost and didn't know how to use it. IMPORTANT — boost
-  is NOT a button; it's **flying through amber "boost gate" chevrons** on the track
-  (SPEC §5 / SPEC-Sauce boost gate). Day 1 was a bare track with "no elements," so the
-  gates were most likely never added. First task next session: check Game.ts for boost
-  gates → fix rendering/trigger, or build them.
+**SHIPPED SINCE DAY 1 (client content + meta layer — the Day-1 "NOT STARTED" list is done):**
+- ✅ **Forks + pickups live** as a seeded authored daily track (`eb21e62`; `authoredTrack.ts`,
+  `trackRoutes.ts`) — the core route-choice mechanic. +2 hull-repair pickups from playtest (`3c037c0`).
+- ✅ **Boost gates + hazards + juice** — boost punch, impact shake, speed lines (`0211a84`);
+  hazards/gates present on the authored track (superseding the Day-1 "no boost visible" note below).
+- ✅ **The Landing** — docking-bay finish with stick/crash/fly-by time bonus/penalty (`0812f26`).
+- ✅ **Daily seed wired on the client** — live `/api/daily`, run submission, boards (`65a36f9`);
+  UTC rollover refetch + hardened error states (`4624e06`, `fda5200`).
+- ✅ **Core UI screens** beyond the race: SectorBoard, Debrief, HowTo (`e6fa937`), Tomorrow vote +
+  Yesterday panels (`a7b9497`, `a2488c2`, `5dcc034`), live SectorBoard with split boards (`9ffb7a0`).
+- ✅ **Result Card share + near-miss** copy/detection (`5af3059`, `dba94fa`).
+- ✅ **5 core SFX** (boost, scrape, crash, repair, finish) added + wired to events (`4cdb971`, `ed836e6`).
+- ✅ **First Wave** registry client + yesterday podium on `/daily` (`5dcc034`).
+- ✅ Music playing in-game + on-track ghost ships rendering (see DONE list above).
+- **Test count is now 103 passing** (not the Day-1 "13"): `npm run test` green, type-clean, lint-clean, builds.
 
-**NOT STARTED (the content layer that makes it fun):**
-- Forks / multi-lane shortcuts (the core innovation) · elements/hazards · floating
-  powerups · daily-seed hookup on the client · all UI screens beyond the race ·
-  graphics upgrade.
-  *(Music and on-track ghost rendering are now DONE — see the DONE list above.)*
+**HISTORICAL — Day-1 playtest verdict (kept for context; superseded by the feature-complete state above):**
+- Drift feel: GOOD. Controls: GOOD. Instant retry: GOOD (fast restart).
+- Was "not fun yet — bare corridor"; boost not visible on the Day-1 empty track. **Both resolved:**
+  the authored track now ships forks, boost gates, hazards, pickups, and juice.
+
+**REMAINING before submit (the real open work):**
+- **Board refinement** — elevate SectorBoard/Debrief and build the dedicated Leaderboards screen
+  (S7, FIRST RUN/BEST TIME/WEEKLY tabs). Spec'd in `BOARD_SPEC.md`; Codex implements.
+- **Graphics / art upgrade** — replace placeholder ship/gates/backgrounds (the anti-"AI-slop" pass;
+  ROADMAP Sector 02). Art from Rian → Codex.
+- **Submission polish** — Checkpoint 2 scripted playtest (`RIAN_TEST_SCRIPT.md`), 380px QA sweep,
+  demo video (`VIDEO_SHOTLIST.md`), Devpost + listing (`DEVPOST_DRAFT.md`, `APP_LISTING.md`,
+  `SUBMISSION_CHECKLIST.md`).
+- **Not built as standalone screens (surface inline or defer):** Route Report (S6), First Wave
+  ceremony (S8) — ⚠️ verify against SPEC §9 before submit; data/backend for both already exists.
 
 ## 5. THE OPERATING RULES (follow these — they've kept the build clean)
 
