@@ -4,7 +4,7 @@
 // button. Rendered from mock fixtures; every button takes an injected callback.
 import Phaser from 'phaser';
 import { sessionAudio } from '../../game/audioHooks';
-import { COLOR, FONT, VIEW } from './theme';
+import { COLOR, fitSingleLineFontSize, FONT, SAFE_WIDTH, VIEW } from './theme';
 import { renderTomorrowPanel } from './TomorrowPanel';
 import { renderYesterdayPanel } from './YesterdayPanel';
 import {
@@ -42,7 +42,8 @@ export class SectorBoard extends Phaser.Scene {
     this.input.keyboard?.once('keydown', () => sessionAudio.startMusic());
 
     // Sector plate.
-    this.text(14, 20, sectorHeader(daily.sectorDef.code, daily.sectorDef.name), 20, COLOR.cyan, 'bold');
+    const header = sectorHeader(daily.sectorDef.code, daily.sectorDef.name);
+    this.text(14, 20, header, fitSingleLineFontSize(header, 20, SAFE_WIDTH, 15), COLOR.cyan, 'bold');
     this.text(14, 48, `ELEMENTS: ${daily.sectorDef.elements.join(' · ')}`, 9, COLOR.muted);
 
     // Live countdown to the next UTC sector.
@@ -80,7 +81,8 @@ export class SectorBoard extends Phaser.Scene {
       const own = board.ownRow?.userId === row.userId;
       const color = own ? COLOR.cyan : row.isSquadron ? COLOR.dim : COLOR.text;
       this.text(14, y, String(row.rank).padStart(2, ' '), 12, color);
-      this.text(44, y, markCallsign(row.callsign ?? '—', row.isSquadron), 12, color, own ? 'bold' : 'normal');
+      const callsign = markCallsign(row.callsign ?? '—', row.isSquadron);
+      this.text(44, y, callsign, fitSingleLineFontSize(callsign, 12, 176, 9), color, own ? 'bold' : 'normal');
       this.text(232, y, row.time !== undefined ? `${row.time.toFixed(2)}s` : '—', 12, color);
       this.text(300, y, row.route ?? '', 11, color);
       this.text(344, y, landingIcon(row.landing), 12, color);

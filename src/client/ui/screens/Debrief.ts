@@ -5,7 +5,7 @@
 import Phaser from 'phaser';
 import { sessionAudio } from '../../game/audioHooks';
 import { formatMedalLine } from '../resultCard';
-import { COLOR, FONT, VIEW } from './theme';
+import { COLOR, fitSingleLineFontSize, FONT, SAFE_WIDTH, VIEW } from './theme';
 import { nemesisLine, runLabel, sectorClockState, type DebriefConfig } from './viewModels';
 
 export class Debrief extends Phaser.Scene {
@@ -38,14 +38,19 @@ export class Debrief extends Phaser.Scene {
 
     // Nemesis line, verbatim (SPEC §3.1).
     const line = nemesisLine(nemesis);
-    if (line) this.text(190, 208, line, 13, COLOR.amber, 'bold').setOrigin(0.5);
+    if (line) {
+      this.text(190, 208, line, fitSingleLineFontSize(line, 13, SAFE_WIDTH, 10), COLOR.amber, 'bold').setOrigin(0.5);
+    }
     if ('rank' in run) {
       this.text(190, 230, `RANK  //  ${run.rank}`, 11, COLOR.cyan, 'bold').setOrigin(0.5);
     }
 
     // Medal / near-miss (SPEC §5).
-    this.add.rectangle(190, 270, 300, 40, 0x141d33, 1).setStrokeStyle(1, 0xffb300, 0.4);
-    this.text(190, 270, formatMedalLine(medal), 15, COLOR.text, 'bold').setOrigin(0.5);
+    this.add.rectangle(190, 270, SAFE_WIDTH, 52, 0x141d33, 1).setStrokeStyle(1, 0xffb300, 0.4);
+    this.text(190, 270, formatMedalLine(medal), 15, COLOR.text, 'bold')
+      .setOrigin(0.5)
+      .setWordWrapWidth(SAFE_WIDTH - 24)
+      .setAlign('center');
 
     // Secondary actions (SPEC S5): EXPORT GHOST · ROUTE REPORT.
     let sy = 330;

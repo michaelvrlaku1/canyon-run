@@ -9,6 +9,7 @@ import {
 import { getDaily, getLeaderboard, vote } from '../net/api';
 import { entryFailurePanel, type EntryFailurePanel } from '../ui/entryFailure';
 import { MOCK_YESTERDAY } from '../ui/screens/fixtures';
+import { fitSingleLineFontSize, SAFE_WIDTH } from '../ui/screens/theme';
 import type { SectorBoardConfig } from '../ui/screens/viewModels';
 
 type LiveBoards = {
@@ -195,8 +196,18 @@ export class DailyEntry extends Phaser.Scene {
       letterSpacing: 1,
     } as const;
     this.statusObjects.push(
-      this.add.text(190, 255, label, { ...style, fontSize: '24px', color: '#FFB300' }).setOrigin(0.5),
-      this.add.text(190, 296, detail, { ...style, fontSize: '11px', color: '#00D4FF' }).setOrigin(0.5),
+      this.add.text(190, 255, label, {
+        ...style,
+        fontSize: `${fitSingleLineFontSize(label, 24, SAFE_WIDTH, 16)}px`,
+        color: '#FFB300',
+      }).setOrigin(0.5),
+      this.add.text(190, 296, detail, {
+        ...style,
+        fontSize: `${fitSingleLineFontSize(detail, 11, SAFE_WIDTH, 9)}px`,
+        color: '#00D4FF',
+        align: 'center',
+        wordWrap: { width: SAFE_WIDTH },
+      }).setOrigin(0.5),
     );
     if (actionLabel && action) {
       this.statusObjects.push(

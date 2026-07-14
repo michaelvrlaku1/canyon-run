@@ -3,7 +3,7 @@
 // once per session. Phaser overlay scene; onDismiss is injected.
 import Phaser from 'phaser';
 import { sessionAudio } from '../../game/audioHooks';
-import { COLOR, FONT, VIEW } from './theme';
+import { COLOR, FONT, SAFE_WIDTH, VIEW } from './theme';
 import type { HowToConfig } from './viewModels';
 
 export const HOWTO_SESSION_KEY = 'canyon-run:howto-seen';
@@ -71,6 +71,8 @@ export class HowTo extends Phaser.Scene {
         letterSpacing: 1,
         align: 'center',
       })
-      .setOrigin(0.5);
+      .setOrigin(0.5)
+      .setWordWrapWidth(SAFE_WIDTH)
+      .setAlign('center');
   }
 }
