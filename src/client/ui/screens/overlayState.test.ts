@@ -12,6 +12,13 @@ describe('full board overlay state', () => {
     assert.equal(state.tab, 'first');
   });
 
+  test('can open directly on BEST TIME', () => {
+    const state = new OverlayState();
+    state.open('best');
+    assert.equal(state.isOpen, true);
+    assert.equal(state.tab, 'best');
+  });
+
   test('tabs switch while open', () => {
     const state = new OverlayState();
     state.open();

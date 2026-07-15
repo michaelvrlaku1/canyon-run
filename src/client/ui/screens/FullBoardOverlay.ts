@@ -33,11 +33,12 @@ export class FullBoardOverlay {
   constructor(
     private readonly scene: Phaser.Scene,
     private readonly data: FullBoardData,
+    private readonly initialTab: BoardTab = 'first',
   ) {}
 
   open(): void {
     if (this.state.isOpen) return;
-    this.state.open();
+    this.state.open(this.initialTab);
     this.selectedTab = this.state.tab;
     this.renderRoot();
     this.scene.input.keyboard?.on('keydown-ESC', this.close);

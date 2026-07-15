@@ -5,6 +5,7 @@
 import Phaser from 'phaser';
 import { sessionAudio } from '../../game/audioHooks';
 import { formatMedalLine } from '../resultCard';
+import { FullBoardOverlay } from './FullBoardOverlay';
 import { renderActionPanel, renderPanel } from './panel';
 import { RouteReportOverlay } from './RouteReportOverlay';
 import { COLOR, fitSingleLineFontSize, SAFE_WIDTH, textStyle, type TypeStep } from './theme';
@@ -12,6 +13,7 @@ import { nemesisLine, runLabel, sectorClockState, type DebriefConfig } from './v
 
 export class Debrief extends Phaser.Scene {
   private config!: DebriefConfig;
+  private fullBoardOverlay: FullBoardOverlay | null = null;
   private routeReportOverlay: RouteReportOverlay | null = null;
 
   constructor() {
@@ -24,13 +26,16 @@ export class Debrief extends Phaser.Scene {
 
   create(): void {
     const { run, medal, nemesis } = this.config;
-    if (this.config.boards && 'rank' in run) {
-      const route = this.config.telemetry?.route;
-      if (route === 'L-L' || route === 'L-R' || route === 'R-L' || route === 'R-R') {
-        this.routeReportOverlay = new RouteReportOverlay(this, this.config.boards, {
-          route,
-          time: run.finalTime,
-        });
+    if (this.config.boards) {
+      this.fullBoardOverlay = new FullBoardOverlay(this, this.config.boards, 'best');
+      if ('rank' in run) {
+        const route = this.config.telemetry?.route;
+        if (route === 'L-L' || route === 'L-R' || route === 'R-L' || route === 'R-R') {
+          this.routeReportOverlay = new RouteReportOverlay(this, this.config.boards, {
+            route,
+            time: run.finalTime,
+          });
+        }
       }
     }
     this.cameras.main.setBackgroundColor(COLOR.navy);
@@ -40,7 +45,7 @@ export class Debrief extends Phaser.Scene {
     this.text(26, 20, 'DEBRIEF', 'section', COLOR.text);
     this.text(354, 22, `RUN ${this.config.telemetry?.runNumber ?? '—'}`, 'label', COLOR.muted).setOrigin(1, 0);
 
-    renderPanel(this, 14, 52, 352, 148, { glowColor: 0x00d4ff, glowAlpha: 0.1 });
+    renderPanel(this, 14, 52, 352, 164, { glowColor: 0x00d4ff, glowAlpha: 0.1 });
     this.text(190, 63, runLabel(run), 'label', COLOR.amber).setOrigin(0.5);
     this.text(190, 96, `${run.finalTime.toFixed(2)}s`, 'hero', COLOR.cyan).setOrigin(0.5);
     const rawTime = this.config.telemetry?.rawTime ?? run.finalTime;
@@ -58,18 +63,30 @@ export class Debrief extends Phaser.Scene {
     // Nemesis line, verbatim (SPEC §3.1).
     const line = nemesisLine(nemesis);
     if (line) {
-      this.add.text(190, 184, line, {
-        ...textStyle('meta', COLOR.muted, 700),
-        fontSize: `${fitSingleLineFontSize(line, 10, SAFE_WIDTH - 24, 8)}px`,
-      }).setOrigin(0.5);
+      if (this.fullBoardOverlay) {
+        renderActionPanel(this, 26, 168, 328, 44, () => {
+          sessionAudio.play('uiTap');
+          this.openFullBoard();
+        }, { borderColor: 0x00d4ff, borderAlpha: 0.38 });
+        this.add.text(42, 190, line, {
+          ...textStyle('meta', COLOR.text, 700),
+          fontSize: `${fitSingleLineFontSize(line, 10, SAFE_WIDTH - 70, 8)}px`,
+        }).setOrigin(0, 0.5);
+        this.text(342, 190, '▸', 'section', COLOR.cyan).setOrigin(1, 0.5);
+      } else {
+        this.add.text(190, 190, line, {
+          ...textStyle('meta', COLOR.muted, 700),
+          fontSize: `${fitSingleLineFontSize(line, 10, SAFE_WIDTH - 24, 8)}px`,
+        }).setOrigin(0.5);
+      }
     }
 
     const telemetry = this.config.telemetry;
-    this.metricBar(212, 'FUEL · BOOST', telemetry ? `${telemetry.gatesHit}/${telemetry.gatesOnChosenRoute}` : '—', telemetry && telemetry.gatesOnChosenRoute > 0 ? telemetry.gatesHit / telemetry.gatesOnChosenRoute : 0, COLOR.cyan, 100);
+    this.metricBar(218, 'FUEL · BOOST', telemetry ? `${telemetry.gatesHit}/${telemetry.gatesOnChosenRoute}` : '—', telemetry && telemetry.gatesOnChosenRoute > 0 ? telemetry.gatesHit / telemetry.gatesOnChosenRoute : 0, COLOR.cyan, 100);
     const medalGap = 'gapSeconds' in medal ? medal.gapSeconds : 0;
     const par = 'routeReport' in run ? Math.max(run.finalTime, run.finalTime + medalGap) : run.finalTime;
-    this.metricBar(260, 'TIME vs PAR', `${run.finalTime.toFixed(2)}s`, Math.min(1, par / Math.max(run.finalTime, 0.01)) * 0.92, COLOR.amber, 180);
-    this.metricBar(308, 'HULL', telemetry ? `${telemetry.hullRemaining}/${telemetry.hullMax}` : '—', telemetry && telemetry.hullMax > 0 ? telemetry.hullRemaining / telemetry.hullMax : 0, COLOR.green, 260);
+    this.metricBar(266, 'TIME vs PAR', `${run.finalTime.toFixed(2)}s`, Math.min(1, par / Math.max(run.finalTime, 0.01)) * 0.92, COLOR.amber, 180);
+    this.metricBar(314, 'HULL', telemetry ? `${telemetry.hullRemaining}/${telemetry.hullMax}` : '—', telemetry && telemetry.hullMax > 0 ? telemetry.hullRemaining / telemetry.hullMax : 0, COLOR.green, 260);
 
     renderPanel(this, 14, 354, 352, 58);
     this.text(190, 365, `+${run.runScore} SCORE  →  +${run.dailyCAI} CAI`, 'section', COLOR.text).setOrigin(0.5);
@@ -91,8 +108,14 @@ export class Debrief extends Phaser.Scene {
       ? () => this.routeReportOverlay?.open()
       : this.config.onRouteReport;
     if (routeAction) this.panelButton(14, 488, 171, 44, 'ROUTE REPORT ▸', COLOR.text, routeAction);
-    if (this.config.onSectorBoard) this.panelButton(195, 488, 171, 44, 'VOTE ON TOMORROW ▸', COLOR.amber, this.config.onSectorBoard);
+    if (this.fullBoardOverlay) {
+      this.panelButton(195, 488, 171, 44, 'FULL BOARD ▸', COLOR.cyan, () => this.openFullBoard());
+    }
     this.panelButton(14, 538, 352, 44, 'SHARE RESULT', COLOR.muted, this.config.onShare);
+  }
+
+  private openFullBoard(): void {
+    this.fullBoardOverlay?.open();
   }
 
   private watchForDayRollover(): void {

@@ -13,9 +13,9 @@ export class OverlayState {
     return this.tabState;
   }
 
-  open(): void {
+  open(initialTab: BoardTab = 'first'): void {
     this.openState = true;
-    this.tabState = 'first';
+    this.tabState = initialTab;
   }
 
   selectTab(tab: BoardTab): void {
