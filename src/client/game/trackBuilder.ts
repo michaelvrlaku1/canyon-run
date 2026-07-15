@@ -135,6 +135,9 @@ export class TrackBuilder {
 
   private drawTrack(): void {
     const track = this.scene.add.graphics().setDepth(10);
+    track
+      .fillStyle(0x060913, 1)
+      .fillRect(0, 0, this.layout.worldWidth, this.startY + this.layout.startPadding - 20);
 
     const left: Phaser.Math.Vector2[] = [];
     const right: Phaser.Math.Vector2[] = [];
@@ -214,20 +217,9 @@ export class TrackBuilder {
       .setDepth(45);
 
     for (const fork of this.layout.forks) {
-      const maskLeft: Phaser.Math.Vector2[] = [];
-      const maskRight: Phaser.Math.Vector2[] = [];
-      const addMaskPoint = (progress: number): void => {
-        const center = this.centerAt(progress);
-        const halfWidth = this.halfWidthAt(progress) + 12;
-        const y = this.startY - progress;
-        maskLeft.push(new Phaser.Math.Vector2(center - halfWidth, y));
-        maskRight.push(new Phaser.Math.Vector2(center + halfWidth, y));
-      };
-      for (let progress = fork.start; progress < fork.end; progress += 24) addMaskPoint(progress);
-      addMaskPoint(fork.end);
       track
         .fillStyle(0x060913, 1)
-        .fillPoints([...maskLeft, ...maskRight.reverse()], true);
+        .fillRect(0, this.startY - fork.end, this.layout.worldWidth, fork.end - fork.start);
     }
   }
 

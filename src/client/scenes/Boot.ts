@@ -6,7 +6,6 @@ const SPRITE_URLS = {
   'thruster-flame': new URL('../assets/sprites/thruster-flame.png', import.meta.url).href,
   drone: new URL('../assets/sprites/drone.png', import.meta.url).href,
   'hull-heart': new URL('../assets/sprites/hull-heart.png', import.meta.url).href,
-  'canyon-rock': new URL('../assets/sprites/canyon-rock.png', import.meta.url).href,
   'track-surface': new URL('../assets/sprites/track-surface.png', import.meta.url).href,
 } as const;
 

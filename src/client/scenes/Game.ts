@@ -36,9 +36,6 @@ const NEAR_MISS_HAZARD_CLEARANCE = 12;
 const NEAR_MISS_WALL_CLEARANCE = 8;
 const NEAR_MISS_WALL_RELEASE = 16;
 const NEAR_MISS_WALL_COOLDOWN = 1.25;
-const CANYON_WALL_TEXTURE_WIDTH = 175;
-const CANYON_WALL_TEXTURE_HEIGHT = 1200;
-const CANYON_WALL_SCALE = 0.5;
 
 type EndState = 'racing' | 'landing' | 'destroyed' | 'finished';
 type Spark = {
@@ -58,7 +55,6 @@ type RenderedSquadronGhost = LoadedSquadronGhost & {
 /** Day 1 feel track: deliberately fixed, hand-shaped, and free of generated content. */
 export class Game extends Phaser.Scene {
   private trackBuilder!: TrackBuilder;
-  private canyonWalls!: [Phaser.GameObjects.TileSprite, Phaser.GameObjects.TileSprite];
   private speedFx!: Phaser.GameObjects.Graphics;
   private thrusterFlame!: Phaser.GameObjects.Image;
   private ship!: Phaser.GameObjects.Image;
@@ -208,7 +204,6 @@ export class Game extends Phaser.Scene {
     this.diamondForks = builtTrack.diamondForks;
     this.boostGates = builtTrack.boostGates;
     this.floatingElements = builtTrack.floatingElements;
-    this.createCanyonWalls();
     this.createSparkPool();
     this.createShip();
     this.createHud();
@@ -223,7 +218,6 @@ export class Game extends Phaser.Scene {
 
   override update(_time: number, deltaMs: number): void {
     if (!this.ready) return;
-    this.updateCanyonWalls();
     const dt = Math.min(deltaMs / 1000, 1 / 30);
     this.updateSparks(dt);
 
@@ -333,32 +327,6 @@ export class Game extends Phaser.Scene {
 
   private floatingElementAvailable(element: FloatingElement): boolean {
     return this.trackBuilder.elementIsAvailable(element, this.diamondForks);
-  }
-
-  private createCanyonWalls(): void {
-    const displayWidth = CANYON_WALL_TEXTURE_WIDTH * CANYON_WALL_SCALE;
-    const createWall = (x: number): Phaser.GameObjects.TileSprite =>
-      this.add
-        .tileSprite(
-          x,
-          GAME.VIEWPORT.HEIGHT / 2,
-          CANYON_WALL_TEXTURE_WIDTH,
-          CANYON_WALL_TEXTURE_HEIGHT,
-          'canyon-rock',
-        )
-        .setScale(CANYON_WALL_SCALE)
-        .setScrollFactor(0)
-        .setDepth(0);
-
-    const left = createWall(displayWidth / 2);
-    const right = createWall(VIEW_W - displayWidth / 2).setFlipX(true);
-    this.canyonWalls = [left, right];
-    this.updateCanyonWalls();
-  }
-
-  private updateCanyonWalls(): void {
-    const tileOffset = this.cameras.main.scrollY / CANYON_WALL_SCALE;
-    for (const wall of this.canyonWalls) wall.tilePositionY = tileOffset;
   }
 
   private currentGrip(): number {
