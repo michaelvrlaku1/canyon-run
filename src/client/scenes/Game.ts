@@ -526,7 +526,11 @@ export class Game extends Phaser.Scene {
     this.keys = keyboard.addKeys('A,D,R') as typeof this.keys;
     this.cursors = keyboard.createCursorKeys();
     this.keys.R.on('down', () => {
-      if (this.state !== 'racing') this.attemptRetry();
+      if (this.debriefOpen) this.retryFromDebrief();
+      else if (this.state !== 'racing') this.attemptRetry();
+    });
+    keyboard.on('keydown-ENTER', () => {
+      if (this.debriefOpen) this.retryFromDebrief();
     });
   }
 
