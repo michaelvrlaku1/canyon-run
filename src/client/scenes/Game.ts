@@ -191,7 +191,7 @@ export class Game extends Phaser.Scene {
       });
       children.push(button);
     }
-    this.bootOverlay = this.add.container(0, 0, children).setDepth(100).setScrollFactor(0);
+    this.bootOverlay = this.add.container(0, 0, children).setDepth(200).setScrollFactor(0);
   }
 
   private initializeGame(sector: SectorDef): void {
@@ -389,7 +389,7 @@ export class Game extends Phaser.Scene {
         color: '#FFB300',
       })
       .setOrigin(0.5);
-    return this.add.container(0, 0, [ship, marker]).setAlpha(0.4).setDepth(2.7).setVisible(false);
+    return this.add.container(0, 0, [ship, marker]).setAlpha(0.4).setDepth(37).setVisible(false);
   }
 
   private updateSquadronGhosts(elapsed: number): void {
@@ -422,7 +422,7 @@ export class Game extends Phaser.Scene {
 
   private createSparkPool(): void {
     for (let i = 0; i < 36; i += 1) {
-      const dot = this.add.circle(0, 0, i % 3 === 0 ? 2.5 : 1.5, AMBER).setDepth(6).setVisible(false);
+      const dot = this.add.circle(0, 0, i % 3 === 0 ? 2.5 : 1.5, AMBER).setDepth(60).setVisible(false);
       this.sparks.push({ dot, vx: 0, vy: 0, life: 0 });
     }
   }
@@ -438,10 +438,10 @@ export class Game extends Phaser.Scene {
           letterSpacing: 1,
         })
         .setScrollFactor(0)
-        .setDepth(20);
+        .setDepth(102);
 
-    this.add.rectangle(190, 35, 380, 70, 0x0a0e1a, 0.92).setScrollFactor(0).setDepth(18);
-    this.add.rectangle(190, 70, 380, 1, CYAN, 0.3).setScrollFactor(0).setDepth(19);
+    this.add.rectangle(190, 35, 380, 70, 0x0a0e1a, 0.92).setScrollFactor(0).setDepth(100);
+    this.add.rectangle(190, 70, 380, 1, CYAN, 0.3).setScrollFactor(0).setDepth(101);
     fixedText(14, 9, 'RACE CLOCK', 8, '#7E93B8');
     fixedText(133, 9, 'VELOCITY', 8, '#7E93B8');
     fixedText(245, 9, 'HULL', 8, '#7E93B8');
@@ -462,13 +462,13 @@ export class Game extends Phaser.Scene {
       this.muteButton.setText(this.audioHooks.toggleMuted() ? '♪×' : '♪');
     });
 
-    this.add.rectangle(371, 334, 3, 470, 0x7e93b8, 0.18).setScrollFactor(0).setDepth(18);
+    this.add.rectangle(371, 334, 3, 470, 0x7e93b8, 0.18).setScrollFactor(0).setDepth(100);
     this.progressBar = this.add
       .rectangle(371, 569, 3, 1, CYAN, 0.95)
       .setOrigin(0.5, 1)
       .setScrollFactor(0)
-      .setDepth(19);
-    this.speedFx = this.add.graphics().setScrollFactor(0).setDepth(2.5);
+      .setDepth(101);
+    this.speedFx = this.add.graphics().setScrollFactor(0).setDepth(35);
 
     this.stamp = fixedText(190, 232, '', 25, '#FF4757')
       .setOrigin(0.5)

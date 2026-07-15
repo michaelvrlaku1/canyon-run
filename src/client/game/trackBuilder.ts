@@ -134,7 +134,7 @@ export class TrackBuilder {
   }
 
   private drawTrack(): void {
-    const track = this.scene.add.graphics().setDepth(0);
+    const track = this.scene.add.graphics().setDepth(10);
     track
       .fillStyle(0x060913, 1)
       .fillRect(0, 0, this.layout.worldWidth, this.startY + this.layout.startPadding - 20);
@@ -214,7 +214,7 @@ export class TrackBuilder {
         strokeThickness: 5,
       })
       .setOrigin(0.5)
-      .setDepth(5);
+      .setDepth(45);
 
     for (const fork of this.layout.forks) {
       track
@@ -231,7 +231,7 @@ export class TrackBuilder {
       };
       const mouthX = this.centerAt(template.commit);
       const mouthY = this.startY - template.commit;
-      const seal = this.scene.add.graphics({ x: mouthX, y: mouthY }).setDepth(2).setVisible(false);
+      const seal = this.scene.add.graphics({ x: mouthX, y: mouthY }).setDepth(30).setVisible(false);
       seal.lineStyle(5, AMBER, 0.24);
       seal.lineBetween(-18, -15, 18, 15).lineBetween(18, -15, -18, 15);
       seal.lineStyle(2, AMBER, 1);
@@ -246,7 +246,7 @@ export class TrackBuilder {
     template: DiamondTemplate,
     branch: BranchChoice,
   ): Phaser.GameObjects.Graphics {
-    const visual = this.scene.add.graphics().setDepth(1);
+    const visual = this.scene.add.graphics().setDepth(20);
     const left: Phaser.Math.Vector2[] = [];
     const right: Phaser.Math.Vector2[] = [];
 
@@ -285,10 +285,10 @@ export class TrackBuilder {
           strokeThickness: 5,
         })
         .setOrigin(0.5)
-        .setDepth(5);
+        .setDepth(45);
     }
 
-    const commitment = this.scene.add.graphics().setDepth(2);
+    const commitment = this.scene.add.graphics().setDepth(30);
     const commitCenter = this.centerAt(template.commit);
     const commitY = this.startY - template.commit;
     const commitHalf = this.halfWidthAt(template.commit) - 4;
@@ -310,7 +310,7 @@ export class TrackBuilder {
     return this.layout.boostGates.map((definition) => {
       const x = this.centerAt(definition.progress) + definition.offset;
       const y = this.startY - definition.progress;
-      const visual = this.scene.add.graphics({ x, y }).setDepth(3);
+      const visual = this.scene.add.graphics({ x, y }).setDepth(30);
 
       visual.lineStyle(7, AMBER, 0.2);
       visual.beginPath();
@@ -338,7 +338,7 @@ export class TrackBuilder {
   private createFloatingElements(): FloatingElement[] {
     return this.layout.elements.map((placement) => {
       const position = this.floatingElementPosition(placement);
-      const visual = this.scene.add.graphics({ x: position.x, y: position.y }).setDepth(3);
+      const visual = this.scene.add.graphics({ x: position.x, y: position.y }).setDepth(40);
 
       if (placement.type === 'DEBRIS_DRIFT') {
         visual.fillStyle(RED, 0.22).fillCircle(0, 0, 18);
