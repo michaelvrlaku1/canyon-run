@@ -398,20 +398,16 @@ export class Game extends Phaser.Scene {
   }
 
   private createSquadronGhostVisual(): Phaser.GameObjects.Container {
-    const ship = this.add.graphics();
-    ship.fillStyle(AMBER, 0.45);
-    ship.fillTriangle(0, -14, -8, 10, 0, 6);
-    ship.fillTriangle(0, -14, 8, 10, 0, 6);
-    ship.lineStyle(1.5, AMBER, 0.9).strokeTriangle(0, -14, -8, 10, 8, 10);
+    const ship = this.add.image(0, 0, 'ghost-amber').setOrigin(0.5).setScale(0.5);
     const marker = this.add
-      .text(0, -27, '◇', {
+      .text(0, -40, '◇', {
         fontFamily: '"Chakra Petch", "Arial Narrow", monospace',
         fontSize: '11px',
         fontStyle: 'bold',
         color: '#FFB300',
       })
       .setOrigin(0.5);
-    return this.add.container(0, 0, [ship, marker]).setAlpha(0.4).setDepth(37).setVisible(false);
+    return this.add.container(0, 0, [ship, marker]).setAlpha(0.75).setDepth(37).setVisible(false);
   }
 
   private updateSquadronGhosts(elapsed: number): void {
