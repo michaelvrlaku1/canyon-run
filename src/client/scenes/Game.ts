@@ -85,7 +85,7 @@ export class Game extends Phaser.Scene {
 
   private raceClock!: Phaser.GameObjects.Text;
   private speedReadout!: Phaser.GameObjects.Text;
-  private hullReadout!: Phaser.GameObjects.Text;
+  private hullPips: Phaser.GameObjects.Image[] = [];
   private statusReadout!: Phaser.GameObjects.Text;
   private stamp!: Phaser.GameObjects.Text;
   private resultTime!: Phaser.GameObjects.Text;
@@ -447,7 +447,13 @@ export class Game extends Phaser.Scene {
     fixedText(245, 9, 'HULL', 8, '#7E93B8');
     this.raceClock = fixedText(14, 25, '0.00', 23);
     this.speedReadout = fixedText(133, 29, '070', 15, '#00D4FF');
-    this.hullReadout = fixedText(245, 29, '◆ ◆ ◆', 15, '#00D4FF');
+    this.hullPips = Array.from({ length: this.hullMax }, (_, index) =>
+      this.add
+        .image(254 + index * 23, 38, 'hull-heart')
+        .setScale(0.5)
+        .setScrollFactor(0)
+        .setDepth(102),
+    );
     this.statusReadout = fixedText(14, 78, 'HOLD LEFT / RIGHT TO BANK', 9, '#7E93B8');
     this.nearMissFlash = fixedText(190, 126, 'CLOSE!', 22, '#FFB300')
       .setOrigin(0.5)
@@ -597,8 +603,6 @@ export class Game extends Phaser.Scene {
     this.spawnSparks(side);
     this.cameras.main.shake(110, 0.006);
     this.showShipDamageTint();
-    this.hullReadout.setColor('#FFFFFF');
-    this.time.delayedCall(90, () => this.hullReadout.setColor('#00D4FF'));
 
     if (this.hull <= 0) this.destroyShip();
   }
@@ -743,11 +747,9 @@ export class Game extends Phaser.Scene {
         this.hull = Math.min(this.hullMax, this.hull + 1);
         this.audioHooks.play('repair');
         this.spawnRepairBurst(element.x, element.y);
-        this.hullReadout.setColor('#FFFFFF');
         this.statusReadout.setText('HULL RESTORED');
         this.time.delayedCall(420, () => {
           if (this.state === 'racing') {
-            this.hullReadout.setColor('#00D4FF');
             this.statusReadout.setText('HOLD LEFT / RIGHT TO BANK');
           }
         });
@@ -768,8 +770,6 @@ export class Game extends Phaser.Scene {
     this.spawnSparks(-side);
     this.cameras.main.shake(120, 0.007);
     this.showShipDamageTint();
-    this.hullReadout.setColor('#FFFFFF');
-    this.time.delayedCall(90, () => this.hullReadout.setColor('#00D4FF'));
 
     if (this.hull <= 0) this.destroyShip();
   }
@@ -885,10 +885,15 @@ export class Game extends Phaser.Scene {
     );
     this.raceClock.setText(this.elapsed.toFixed(2));
     this.speedReadout.setText(speed.toString().padStart(3, '0'));
-    this.hullReadout.setText(
-      Array.from({ length: this.hullMax }, (_, index) => (index < this.hull ? '◆' : '◇')).join(' '),
-    );
+    this.updateHullPips();
     this.progressBar.setSize(3, Math.max(1, 470 * progress));
+  }
+
+  private updateHullPips(): void {
+    for (const [index, pip] of this.hullPips.entries()) {
+      if (index < this.hull) pip.clearTint().setAlpha(1);
+      else pip.setTint(0x555555).setAlpha(0.35);
+    }
   }
 
   private updateCheckpointSplits(progress: number): void {
@@ -1374,7 +1379,7 @@ export class Game extends Phaser.Scene {
     this.statusReadout.setText('HOLD LEFT / RIGHT TO BANK');
     this.raceClock.setText('0.00');
     this.speedReadout.setText('070');
-    this.hullReadout.setText(Array.from({ length: this.hullMax }, () => '◆').join(' '));
+    this.updateHullPips();
     this.progressBar.setSize(3, 1);
   }
 }
