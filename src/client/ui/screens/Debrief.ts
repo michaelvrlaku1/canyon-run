@@ -75,14 +75,24 @@ export class Debrief extends Phaser.Scene {
     this.text(190, 365, `+${run.runScore} SCORE  →  +${run.dailyCAI} CAI`, 'section', COLOR.text).setOrigin(0.5);
     this.text(190, 391, 'LANDING + STREAK INCLUDED', 'meta', COLOR.muted).setOrigin(0.5);
 
-    this.panelButton(14, 424, 171, 48, this.config.onExportGhost ? 'EXPORT GHOST' : 'SHARE', COLOR.amber, this.config.onExportGhost ?? this.config.onShare);
-    this.panelButton(195, 424, 171, 48, '↻ RETRY', COLOR.cyan, this.config.onRetry, true);
+    this.panelButton(
+      14,
+      424,
+      171,
+      58,
+      this.config.onExportGhost ? 'EXPORT GHOST' : 'SHARE',
+      COLOR.amber,
+      this.config.onExportGhost ?? this.config.onShare,
+      false,
+      this.config.onExportGhost ? 'Share your run as a code others can race' : undefined,
+    );
+    this.panelButton(195, 424, 171, 58, '↻ RETRY', COLOR.cyan, this.config.onRetry, true);
     const routeAction = this.routeReportOverlay
       ? () => this.routeReportOverlay?.open()
       : this.config.onRouteReport;
-    if (routeAction) this.panelButton(14, 482, 171, 44, 'ROUTE REPORT ▸', COLOR.text, routeAction);
-    if (this.config.onSectorBoard) this.panelButton(195, 482, 171, 44, 'TOMORROW VOTE', COLOR.amber, this.config.onSectorBoard);
-    this.panelButton(14, 532, 352, 44, 'SHARE RESULT', COLOR.muted, this.config.onShare);
+    if (routeAction) this.panelButton(14, 488, 171, 44, 'ROUTE REPORT ▸', COLOR.text, routeAction);
+    if (this.config.onSectorBoard) this.panelButton(195, 488, 171, 44, 'VOTE ON TOMORROW ▸', COLOR.amber, this.config.onSectorBoard);
+    this.panelButton(14, 538, 352, 44, 'SHARE RESULT', COLOR.muted, this.config.onShare);
   }
 
   private watchForDayRollover(): void {
@@ -120,7 +130,17 @@ export class Debrief extends Phaser.Scene {
     this.tweens.add({ targets: fill, alpha: 1, duration: 380, delay, ease: 'Sine.easeOut' });
   }
 
-  private panelButton(x: number, y: number, width: number, height: number, value: string, color: string, onClick: () => void, primary = false): void {
+  private panelButton(
+    x: number,
+    y: number,
+    width: number,
+    height: number,
+    value: string,
+    color: string,
+    onClick: () => void,
+    primary = false,
+    subtitle?: string,
+  ): void {
     const panel = renderActionPanel(
       this,
       x,
@@ -134,6 +154,13 @@ export class Debrief extends Phaser.Scene {
       primary ? { borderColor: 0x00d4ff, borderAlpha: 0.5, glowColor: 0x00d4ff, glowAlpha: 0.05 } : {},
     );
     if (primary) panel.fillStyle(0x00d4ff, 0.08).fillRoundedRect(x + 1, y + 1, width - 2, height - 2, 11);
-    this.text(x + width / 2, y + height / 2, value, 'section', color).setOrigin(0.5);
+    this.text(x + width / 2, y + (subtitle ? 16 : height / 2), value, 'section', color).setOrigin(0.5);
+    if (subtitle) {
+      this.add.text(x + width / 2, y + 31, subtitle, {
+        ...textStyle('meta', COLOR.muted),
+        align: 'center',
+        wordWrap: { width: width - 18 },
+      }).setOrigin(0.5, 0);
+    }
   }
 }
