@@ -1,5 +1,12 @@
 import Phaser from 'phaser';
-import type { DailyResponse, Landing, RunSubmission, SectorDef, SubmitRunResponse } from '../../shared/api';
+import type {
+  DailyResponse,
+  Landing,
+  LeaderboardResponse,
+  RunSubmission,
+  SectorDef,
+  SubmitRunResponse,
+} from '../../shared/api';
 import { GAME, LANDING, PHYSICS } from '../../shared/constants';
 import { sessionAudio } from '../game/audioHooks';
 import {
@@ -1209,6 +1216,9 @@ export class Game extends Phaser.Scene {
         wraithSlayer: 'rivalry' in result && result.rivalry.wraithSlayer,
         ...(ghostCode ? { ghostCode } : {}),
       });
+    const liveBoards = this.registry.get('liveBoards') as
+      | { first: LeaderboardResponse; best: LeaderboardResponse }
+      | undefined;
 
     this.debriefOpen = true;
     this.scene.launch('Debrief', {
@@ -1227,6 +1237,7 @@ export class Game extends Phaser.Scene {
       onRetry: () => this.retryFromDebrief(),
       onShare: () => void shareResultCard(buildCard()),
       onExportGhost: () => void this.exportGhostCard(buildCard),
+      ...(liveBoards ? { boards: { first: liveBoards.first, best: liveBoards.best } } : {}),
       ...(this.dailyResponse
         ? {
             rollover: {
@@ -1236,7 +1247,7 @@ export class Game extends Phaser.Scene {
             },
           }
         : {}),
-      ...('routeReport' in result
+      ...('routeReport' in result && !liveBoards
         ? { onRouteReport: () => void shareResultCard(this.formatRouteReport(result)) }
         : {}),
       ...(this.dailyResponse

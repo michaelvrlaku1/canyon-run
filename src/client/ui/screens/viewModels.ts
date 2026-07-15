@@ -44,6 +44,10 @@ export type DebriefConfig = {
   onShare: () => void;
   onExportGhost?: () => void;
   onRouteReport?: () => void;
+  boards?: {
+    first: LeaderboardResponse;
+    best: LeaderboardResponse;
+  };
   onSectorBoard?: () => void;
   telemetry?: {
     rawTime: number;

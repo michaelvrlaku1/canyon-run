@@ -3,6 +3,7 @@
 import Phaser from 'phaser';
 import { sessionAudio } from '../../game/audioHooks';
 import { FullBoardOverlay } from './FullBoardOverlay';
+import { RouteReportOverlay } from './RouteReportOverlay';
 import { renderLeaderboardHeader, renderLeaderboardRow } from './LeaderboardGrid';
 import {
   renderActionPanel,
@@ -36,6 +37,7 @@ export class SectorBoard extends Phaser.Scene {
   private serverOffsetMs = 0;
   private rolloverHandled = false;
   private fullBoardOverlay: FullBoardOverlay | null = null;
+  private routeReportOverlay: RouteReportOverlay | null = null;
 
   constructor() {
     super('SectorBoard');
@@ -52,6 +54,7 @@ export class SectorBoard extends Phaser.Scene {
     this.input.keyboard?.once('keydown', () => sessionAudio.startMusic());
     if (this.config.boards) {
       this.fullBoardOverlay = new FullBoardOverlay(this, this.config.boards);
+      this.routeReportOverlay = new RouteReportOverlay(this, this.config.boards);
     }
 
     // Cyan radial approximation sits under a top-lit rounded sector plate.
@@ -261,18 +264,18 @@ export class SectorBoard extends Phaser.Scene {
       renderPanel(this, PANEL_X, 244, 171, 44);
     }
     const leaders = this.text(99, 266, 'LEADERBOARDS', 'label', COLOR.text).setOrigin(0.5);
-    const secondary = this.config.onShare ? 'SHARE RUN' : 'ROUTE REPORT';
-    if (this.config.onShare) {
+    const routeAction = this.routeReportOverlay ? () => this.routeReportOverlay?.open() : undefined;
+    if (routeAction) {
       renderActionPanel(this, 195, 244, 171, 44, () => {
         sessionAudio.play('uiTap');
-        this.config.onShare?.();
+        routeAction();
       });
     } else {
       renderPanel(this, 195, 244, 171, 44);
     }
-    const action = this.text(280, 266, secondary, 'label', COLOR.muted).setOrigin(0.5);
-    leaders.setAlpha(this.config.onOpenLeaderboards ? 1 : 0.65);
-    action.setAlpha(this.config.onShare ? 1 : 0.65);
+    const action = this.text(280, 266, 'ROUTE REPORT', 'label', COLOR.muted).setOrigin(0.5);
+    leaders.setAlpha(leaderAction ? 1 : 0.65);
+    action.setAlpha(routeAction ? 1 : 0.65);
   }
 
   private openFullBoard(): void {

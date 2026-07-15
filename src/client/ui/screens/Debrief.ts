@@ -6,11 +6,13 @@ import Phaser from 'phaser';
 import { sessionAudio } from '../../game/audioHooks';
 import { formatMedalLine } from '../resultCard';
 import { renderActionPanel, renderPanel } from './panel';
+import { RouteReportOverlay } from './RouteReportOverlay';
 import { COLOR, fitSingleLineFontSize, SAFE_WIDTH, textStyle, type TypeStep } from './theme';
 import { nemesisLine, runLabel, sectorClockState, type DebriefConfig } from './viewModels';
 
 export class Debrief extends Phaser.Scene {
   private config!: DebriefConfig;
+  private routeReportOverlay: RouteReportOverlay | null = null;
 
   constructor() {
     super('Debrief');
@@ -22,6 +24,15 @@ export class Debrief extends Phaser.Scene {
 
   create(): void {
     const { run, medal, nemesis } = this.config;
+    if (this.config.boards && 'rank' in run) {
+      const route = this.config.telemetry?.route;
+      if (route === 'L-L' || route === 'L-R' || route === 'R-L' || route === 'R-R') {
+        this.routeReportOverlay = new RouteReportOverlay(this, this.config.boards, {
+          route,
+          time: run.finalTime,
+        });
+      }
+    }
     this.cameras.main.setBackgroundColor(COLOR.navy);
     this.watchForDayRollover();
 
@@ -66,7 +77,10 @@ export class Debrief extends Phaser.Scene {
 
     this.panelButton(14, 424, 171, 48, this.config.onExportGhost ? 'EXPORT GHOST' : 'SHARE', COLOR.amber, this.config.onExportGhost ?? this.config.onShare);
     this.panelButton(195, 424, 171, 48, '↻ RETRY', COLOR.cyan, this.config.onRetry, true);
-    if (this.config.onRouteReport) this.panelButton(14, 482, 171, 44, 'ROUTE REPORT ▸', COLOR.text, this.config.onRouteReport);
+    const routeAction = this.routeReportOverlay
+      ? () => this.routeReportOverlay?.open()
+      : this.config.onRouteReport;
+    if (routeAction) this.panelButton(14, 482, 171, 44, 'ROUTE REPORT ▸', COLOR.text, routeAction);
     if (this.config.onSectorBoard) this.panelButton(195, 482, 171, 44, 'TOMORROW VOTE', COLOR.amber, this.config.onSectorBoard);
     this.panelButton(14, 532, 352, 44, 'SHARE RESULT', COLOR.muted, this.config.onShare);
   }
