@@ -36,6 +36,8 @@ const NEAR_MISS_HAZARD_CLEARANCE = 12;
 const NEAR_MISS_WALL_CLEARANCE = 8;
 const NEAR_MISS_WALL_RELEASE = 16;
 const NEAR_MISS_WALL_COOLDOWN = 1.25;
+const THRUSTER_RESPONSE_SECONDS = 0.12;
+const THRUSTER_TEXTURE_SCALE = 0.5;
 
 type EndState = 'racing' | 'landing' | 'destroyed' | 'finished';
 type Spark = {
@@ -110,6 +112,10 @@ export class Game extends Phaser.Scene {
   private elapsed = 0;
   private scrapeIFrames = 0;
   private boostTimer = 0;
+  private thrusterLengthScale = 1;
+  private thrusterWidthScale = 1;
+  private thrusterTintMix = 0;
+  private thrusterAlpha = 0;
   private onDriftIce = false;
   private landingElapsed = 0;
   private landingSettledTime = 0;
@@ -226,7 +232,10 @@ export class Game extends Phaser.Scene {
       this.updateLanding(dt);
       return;
     }
-    if (this.state !== 'racing') return;
+    if (this.state !== 'racing') {
+      this.updateThrusterFlame(Math.hypot(this.vx, this.vy), dt);
+      return;
+    }
 
     const previousElapsed = this.elapsed;
     const previousX = this.ship.x - this.trackBuilder.layout.telemetryOriginX;
@@ -302,7 +311,7 @@ export class Game extends Phaser.Scene {
       void this.completeRun(true);
       return;
     }
-    this.updateThrusterFlame(Math.hypot(this.vx, this.vy));
+    this.updateThrusterFlame(Math.hypot(this.vx, this.vy), dt);
     this.updateSpeedFx(speed);
     this.updateHud();
 
@@ -867,17 +876,59 @@ export class Game extends Phaser.Scene {
     }
   }
 
-  private updateThrusterFlame(speed: number): void {
+  private updateThrusterFlame(speed: number, dt = 0): void {
     const tailDistance = 31;
-    const normalizedSpeed = Phaser.Math.Clamp(speed / (MAXS + BOOST_V), 0, 1);
+    const raceElapsed = this.elapsed + (this.state === 'landing' ? this.landingElapsed : 0);
+    const velocityPct = Phaser.Math.Clamp(speed / (MAXS + BOOST_V), 0, 1);
+    const launchBurn = 0.5 * Math.max(0, 1 - raceElapsed / 1.5);
+    const boostSurge = 0.6 * Phaser.Math.Clamp(this.boostTimer / BOOST_T, 0, 1);
+    const velocityTrim = 0.925 + 0.15 * velocityPct;
+    const targetLength = Phaser.Math.Clamp(
+      (1 + launchBurn + boostSurge) * velocityTrim,
+      0.5,
+      1.8,
+    );
+    const targetWidth = 1 + (targetLength - 1) * 0.5;
+    const targetTintMix = this.boostTimer > 0 ? boostSurge / 0.6 : 0;
+    const flameActive = this.state === 'racing' || (this.state === 'landing' && speed > 0.5);
+    const targetAlpha = flameActive ? 0.35 + velocityPct * 0.65 : 0;
+    const response = Phaser.Math.Clamp(dt / THRUSTER_RESPONSE_SECONDS, 0, 1);
+
+    this.thrusterLengthScale = Phaser.Math.Linear(
+      this.thrusterLengthScale,
+      targetLength,
+      response,
+    );
+    this.thrusterWidthScale = Phaser.Math.Linear(
+      this.thrusterWidthScale,
+      targetWidth,
+      response,
+    );
+    this.thrusterTintMix = Phaser.Math.Linear(
+      this.thrusterTintMix,
+      targetTintMix,
+      response,
+    );
+    this.thrusterAlpha = Phaser.Math.Linear(this.thrusterAlpha, targetAlpha, response);
+    if (targetAlpha === 0 && this.thrusterAlpha < 0.01) this.thrusterAlpha = 0;
+
+    const tint = Phaser.Display.Color.GetColor(
+      Math.round(Phaser.Math.Linear(0, 255, this.thrusterTintMix)),
+      Math.round(Phaser.Math.Linear(212, 255, this.thrusterTintMix)),
+      255,
+    );
     this.thrusterFlame
       .setPosition(
         this.ship.x - Math.cos(this.facing) * tailDistance,
         this.ship.y - Math.sin(this.facing) * tailDistance,
       )
       .setRotation(this.ship.rotation)
-      .setScale(0.5, 0.22 + normalizedSpeed * 0.28)
-      .setAlpha(speed <= 0.5 ? 0 : 0.35 + normalizedSpeed * 0.65);
+      .setScale(
+        THRUSTER_TEXTURE_SCALE * this.thrusterWidthScale,
+        THRUSTER_TEXTURE_SCALE * this.thrusterLengthScale,
+      )
+      .setTint(tint)
+      .setAlpha(this.thrusterAlpha);
   }
 
   private updateHud(): void {
@@ -914,7 +965,6 @@ export class Game extends Phaser.Scene {
     this.vx = 0;
     this.vy = 0;
     this.ship.setVisible(false);
-    this.thrusterFlame.setAlpha(0);
     this.audioHooks.play('crash');
     this.dnfPending = true;
   }
@@ -973,7 +1023,7 @@ export class Game extends Phaser.Scene {
       currentDistance,
       steer,
     });
-    this.updateThrusterFlame(Math.hypot(this.vx, this.vy));
+    this.updateThrusterFlame(Math.hypot(this.vx, this.vy), dt);
     this.updateSpeedFx(Math.hypot(this.vx, this.vy));
     this.speedReadout.setText(Math.round(Math.hypot(this.vx, this.vy)).toString().padStart(3, '0'));
 
@@ -1029,7 +1079,6 @@ export class Game extends Phaser.Scene {
     this.state = 'finished';
     this.vx = 0;
     this.vy = 0;
-    this.updateThrusterFlame(0);
     if (outcome === 'stick') {
       this.audioHooks.play('landStick');
       this.statusReadout.setText('PERFECT LANDING  //  −2.50s');
