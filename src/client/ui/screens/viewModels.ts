@@ -19,6 +19,10 @@ import { COLOR } from './theme';
 export type SectorBoardConfig = {
   daily: DailyResponse;
   board: LeaderboardResponse;
+  boards?: {
+    first: LeaderboardResponse;
+    best: LeaderboardResponse;
+  };
   nemesis: Nemesis | null;
   onIgnition: () => void;
   onDayRollover?: () => void;

@@ -2,6 +2,7 @@
 // the immutable FIRST RUN, supported by yesterday → today → tomorrow retention.
 import Phaser from 'phaser';
 import { sessionAudio } from '../../game/audioHooks';
+import { FullBoardOverlay } from './FullBoardOverlay';
 import { renderLeaderboardHeader, renderLeaderboardRow } from './LeaderboardGrid';
 import {
   renderActionPanel,
@@ -34,6 +35,7 @@ export class SectorBoard extends Phaser.Scene {
   private remainingMs = 0;
   private serverOffsetMs = 0;
   private rolloverHandled = false;
+  private fullBoardOverlay: FullBoardOverlay | null = null;
 
   constructor() {
     super('SectorBoard');
@@ -48,6 +50,9 @@ export class SectorBoard extends Phaser.Scene {
     this.cameras.main.setBackgroundColor(COLOR.navy);
     this.input.once('pointerdown', () => sessionAudio.startMusic());
     this.input.keyboard?.once('keydown', () => sessionAudio.startMusic());
+    if (this.config.boards) {
+      this.fullBoardOverlay = new FullBoardOverlay(this, this.config.boards);
+    }
 
     // Cyan radial approximation sits under a top-lit rounded sector plate.
     renderPanel(this, PANEL_X, 10, PANEL_W, 72, { glowColor: 0x00d4ff, glowAlpha: 0.11 });
@@ -152,10 +157,11 @@ export class SectorBoard extends Phaser.Scene {
 
   private renderMiniBoard(): void {
     const { board } = this.config;
-    const panel = this.config.onOpenLeaderboards
+    const openBoard = this.fullBoardOverlay ? () => this.openFullBoard() : this.config.onOpenLeaderboards;
+    const panel = openBoard
       ? renderActionPanel(this, PANEL_X, 332, PANEL_W, 100, () => {
           sessionAudio.play('uiTap');
-          this.config.onOpenLeaderboards?.();
+          openBoard();
         })
       : renderPanel(this, PANEL_X, 332, PANEL_W, 100);
     panel.setDepth(0);
@@ -243,7 +249,9 @@ export class SectorBoard extends Phaser.Scene {
   }
 
   private renderSecondaryActions(): void {
-    const leaderAction = this.config.onOpenLeaderboards;
+    const leaderAction = this.fullBoardOverlay
+      ? () => this.openFullBoard()
+      : this.config.onOpenLeaderboards;
     if (leaderAction) {
       renderActionPanel(this, PANEL_X, 244, 171, 44, () => {
         sessionAudio.play('uiTap');
@@ -265,6 +273,10 @@ export class SectorBoard extends Phaser.Scene {
     const action = this.text(280, 266, secondary, 'label', COLOR.muted).setOrigin(0.5);
     leaders.setAlpha(this.config.onOpenLeaderboards ? 1 : 0.65);
     action.setAlpha(this.config.onShare ? 1 : 0.65);
+  }
+
+  private openFullBoard(): void {
+    this.fullBoardOverlay?.open();
   }
 
   private text(

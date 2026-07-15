@@ -113,6 +113,7 @@ export class DailyEntry extends Phaser.Scene {
     const config: SectorBoardConfig = {
       daily,
       board: boards.first,
+      boards: { first: boards.first, best: boards.best },
       nemesis: nemesisFromBestBoard(boards.best),
       onDayRollover: () => this.refreshForNewDay(),
       onIgnition: () => {
