@@ -1,4 +1,5 @@
 import { Scene } from 'phaser';
+import { sessionAudio } from '../game/audioHooks';
 
 const SPRITE_URLS = {
   ship: new URL('../assets/sprites/ship.png', import.meta.url).href,
@@ -15,6 +16,7 @@ export class Boot extends Scene {
   }
 
   preload(): void {
+    sessionAudio.preload();
     for (const [key, url] of Object.entries(SPRITE_URLS)) this.load.image(key, url);
   }
 
