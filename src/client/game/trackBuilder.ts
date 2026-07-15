@@ -34,7 +34,7 @@ export type DiamondFork = {
 
 export type FloatingElement = {
   placement: FloatingElementPlacement;
-  visual: Phaser.GameObjects.Graphics;
+  visual: Phaser.GameObjects.Graphics | Phaser.GameObjects.Image;
   baseX: number;
   x: number;
   y: number;
@@ -50,7 +50,6 @@ export type BuiltTrack = {
 const CYAN = 0x00d4ff;
 const AMBER = 0xffb300;
 const NAVY = 0x0a0e1a;
-const RED = 0xff4757;
 
 export class TrackBuilder {
   readonly layout: TrackLayout;
@@ -338,25 +337,12 @@ export class TrackBuilder {
   private createFloatingElements(): FloatingElement[] {
     return this.layout.elements.map((placement) => {
       const position = this.floatingElementPosition(placement);
-      const visual = this.scene.add.graphics({ x: position.x, y: position.y }).setDepth(40);
+      const visual: Phaser.GameObjects.Graphics | Phaser.GameObjects.Image =
+        placement.type === 'DEBRIS_DRIFT'
+          ? this.scene.add.image(position.x, position.y, 'drone').setScale(0.5).setDepth(40)
+          : this.scene.add.graphics({ x: position.x, y: position.y }).setDepth(40);
 
-      if (placement.type === 'DEBRIS_DRIFT') {
-        visual.fillStyle(RED, 0.22).fillCircle(0, 0, 18);
-        visual.fillStyle(0x341721, 1).fillPoints(
-          [
-            new Phaser.Math.Vector2(-12, -8),
-            new Phaser.Math.Vector2(-3, -14),
-            new Phaser.Math.Vector2(11, -9),
-            new Phaser.Math.Vector2(14, 4),
-            new Phaser.Math.Vector2(5, 13),
-            new Phaser.Math.Vector2(-10, 10),
-            new Phaser.Math.Vector2(-15, 1),
-          ],
-          true,
-        );
-        visual.lineStyle(3, RED, 0.95).strokeCircle(0, 0, 13);
-        visual.fillStyle(AMBER, 0.8).fillCircle(-4, -3, 2);
-      } else if (placement.type === 'DRIFT_ICE') {
+      if (placement.type === 'DRIFT_ICE' && visual instanceof Phaser.GameObjects.Graphics) {
         const { width, length } = placement.params;
         visual.fillStyle(CYAN, 0.08).fillRoundedRect(-width / 2, -length / 2, width, length, 12);
         visual
@@ -367,7 +353,7 @@ export class TrackBuilder {
             .lineStyle(2, 0x8be9ff, 0.35)
             .lineBetween(-width / 2 + 9, y + 10, width / 2 - 9, y - 10);
         }
-      } else {
+      } else if (placement.type === 'HULL_REPAIR' && visual instanceof Phaser.GameObjects.Graphics) {
         visual.fillStyle(AMBER, 0.18).fillCircle(0, 0, 21);
         const diamond = [
           new Phaser.Math.Vector2(0, -15),

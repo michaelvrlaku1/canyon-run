@@ -1357,7 +1357,11 @@ export class Game extends Phaser.Scene {
     for (const element of this.floatingElements) {
       element.consumed = false;
       element.x = element.baseX;
-      element.visual.setPosition(element.baseX, element.y).setRotation(0).setScale(1).setVisible(true);
+      element.visual
+        .setPosition(element.baseX, element.y)
+        .setRotation(0)
+        .setScale(element.placement.type === 'DEBRIS_DRIFT' ? 0.5 : 1)
+        .setVisible(true);
     }
 
     this.cameras.main.stopFollow();
