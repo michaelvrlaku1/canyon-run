@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { hitTargetBounds, type HitTargetBounds } from './hitTarget';
 import { COLOR, HAIRLINE, RADIUS } from './theme';
 
 export type PanelOptions = {
@@ -7,6 +8,20 @@ export type PanelOptions = {
   glowColor?: number;
   glowAlpha?: number;
 };
+
+export function makePanelInteractive(
+  panel: Phaser.GameObjects.Graphics,
+  bounds: HitTargetBounds,
+  onClick: () => void,
+): Phaser.GameObjects.Graphics {
+  return panel
+    .setInteractive({
+      hitArea: new Phaser.Geom.Rectangle(bounds.x, bounds.y, bounds.width, bounds.height),
+      hitAreaCallback: Phaser.Geom.Rectangle.Contains,
+      useHandCursor: true,
+    })
+    .on('pointerdown', onClick);
+}
 
 function drawGlow(
   scene: Phaser.Scene,
@@ -74,6 +89,24 @@ export function renderPanel(
   return panel;
 }
 
+/** Visible action panel whose exact rectangle is also its ≥44px pointer target. */
+export function renderActionPanel(
+  scene: Phaser.Scene,
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  onClick: () => void,
+  options: PanelOptions = {},
+): Phaser.GameObjects.Graphics {
+  const bounds = hitTargetBounds(x, y, width, height);
+  return makePanelInteractive(
+    renderPanel(scene, bounds.x, bounds.y, bounds.width, bounds.height, options),
+    bounds,
+    onClick,
+  );
+}
+
 /** Rounded top-lit panel with a quiet dashed perimeter for code entry. */
 export function renderDashedPanel(
   scene: Phaser.Scene,
@@ -95,4 +128,20 @@ export function renderDashedPanel(
     panel.lineBetween(x + width, dy, x + width, Math.min(dy + dash, y + height - RADIUS));
   }
   return panel;
+}
+
+export function renderDashedActionPanel(
+  scene: Phaser.Scene,
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  onClick: () => void,
+): Phaser.GameObjects.Graphics {
+  const bounds = hitTargetBounds(x, y, width, height);
+  return makePanelInteractive(
+    renderDashedPanel(scene, bounds.x, bounds.y, bounds.width, bounds.height),
+    bounds,
+    onClick,
+  );
 }

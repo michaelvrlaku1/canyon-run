@@ -5,7 +5,7 @@
 import Phaser from 'phaser';
 import { sessionAudio } from '../../game/audioHooks';
 import { formatMedalLine } from '../resultCard';
-import { renderPanel } from './panel';
+import { renderActionPanel, renderPanel } from './panel';
 import { COLOR, fitSingleLineFontSize, SAFE_WIDTH, textStyle, type TypeStep } from './theme';
 import { nemesisLine, runLabel, sectorClockState, type DebriefConfig } from './viewModels';
 
@@ -66,10 +66,9 @@ export class Debrief extends Phaser.Scene {
 
     this.panelButton(14, 424, 171, 48, this.config.onExportGhost ? 'EXPORT GHOST' : 'SHARE', COLOR.amber, this.config.onExportGhost ?? this.config.onShare);
     this.panelButton(195, 424, 171, 48, '↻ RETRY', COLOR.cyan, this.config.onRetry, true);
-    if (this.config.onRouteReport) this.panelButton(14, 482, 352, 42, 'ROUTE REPORT ▸', COLOR.text, this.config.onRouteReport);
-    if (this.config.onSectorBoard) this.panelButton(14, 532, 352, 38, 'TOMORROW VOTE', COLOR.amber, this.config.onSectorBoard);
-    const share = this.text(190, 582, 'SHARE RESULT', 'label', COLOR.muted).setOrigin(0.5);
-    share.setInteractive({ useHandCursor: true }).on('pointerdown', this.config.onShare);
+    if (this.config.onRouteReport) this.panelButton(14, 482, 171, 44, 'ROUTE REPORT ▸', COLOR.text, this.config.onRouteReport);
+    if (this.config.onSectorBoard) this.panelButton(195, 482, 171, 44, 'TOMORROW VOTE', COLOR.amber, this.config.onSectorBoard);
+    this.panelButton(14, 532, 352, 44, 'SHARE RESULT', COLOR.muted, this.config.onShare);
   }
 
   private watchForDayRollover(): void {
@@ -108,14 +107,19 @@ export class Debrief extends Phaser.Scene {
   }
 
   private panelButton(x: number, y: number, width: number, height: number, value: string, color: string, onClick: () => void, primary = false): void {
-    const panel = renderPanel(this, x, y, width, height, primary ? { borderColor: 0x00d4ff, borderAlpha: 0.5, glowColor: 0x00d4ff, glowAlpha: 0.05 } : {});
-    if (primary) panel.fillStyle(0x00d4ff, 0.08).fillRoundedRect(x + 1, y + 1, width - 2, height - 2, 11);
-    this.text(x + width / 2, y + height / 2, value, 'section', color)
-      .setOrigin(0.5)
-      .setInteractive({ useHandCursor: true })
-      .on('pointerdown', () => {
+    const panel = renderActionPanel(
+      this,
+      x,
+      y,
+      width,
+      height,
+      () => {
         sessionAudio.play('uiTap');
         onClick();
-      });
+      },
+      primary ? { borderColor: 0x00d4ff, borderAlpha: 0.5, glowColor: 0x00d4ff, glowAlpha: 0.05 } : {},
+    );
+    if (primary) panel.fillStyle(0x00d4ff, 0.08).fillRoundedRect(x + 1, y + 1, width - 2, height - 2, 11);
+    this.text(x + width / 2, y + height / 2, value, 'section', color).setOrigin(0.5);
   }
 }

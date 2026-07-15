@@ -4,7 +4,7 @@
 // player has voted the widget locks and shows the live tally.
 import Phaser from 'phaser';
 import { sessionAudio } from '../../game/audioHooks';
-import { renderPanel } from './panel';
+import { makePanelInteractive, renderPanel } from './panel';
 import { COLOR, textStyle, type TypeStep } from './theme';
 import { tomorrowTease, voteWidgetModel, type TomorrowConfig } from './betweenDays';
 
@@ -60,19 +60,29 @@ export function renderTomorrowPanel(scene: Phaser.Scene, config: TomorrowConfig,
       add(mk(scene, 352, y, `${option.percent}%`, 'row', color).setOrigin(1, 0));
     } else if (config.canVote) {
       // Selectable button → onVote(id).
-      const buttonWidth = Math.min(160, 32 + label.length * 7);
+      const buttonX = 22 + index * 166;
+      const buttonY = 47;
+      const buttonWidth = 160;
+      const buttonHeight = 44;
       const buttonSurface = scene.add.graphics();
-      buttonSurface.fillStyle(0x1b2740, 1).fillRoundedRect(22, y - 3, buttonWidth, 21, 8);
-      buttonSurface.lineStyle(1, 0x00d4ff, 0.16).strokeRoundedRect(22, y - 3, buttonWidth, 21, 8);
+      buttonSurface
+        .fillStyle(0x1b2740, 1)
+        .fillRoundedRect(buttonX, buttonY, buttonWidth, buttonHeight, 8);
+      buttonSurface
+        .lineStyle(1, 0x00d4ff, 0.16)
+        .strokeRoundedRect(buttonX, buttonY, buttonWidth, buttonHeight, 8);
+      makePanelInteractive(
+        buttonSurface,
+        { x: buttonX, y: buttonY, width: buttonWidth, height: buttonHeight },
+        () => {
+          sessionAudio.play('uiTap');
+          config.onVote(option.id);
+        },
+      );
       add(buttonSurface);
       add(
-        mk(scene, 26, y, label, 'row', COLOR.text, 700)
-          .setPadding(7, 3)
-          .setInteractive({ useHandCursor: true })
-          .on('pointerdown', () => {
-            sessionAudio.play('uiTap');
-            config.onVote(option.id);
-          })
+        mk(scene, buttonX + buttonWidth / 2, buttonY + buttonHeight / 2, label, 'row', COLOR.text, 700)
+          .setOrigin(0.5)
       );
     } else {
       add(mk(scene, 26, y, label, 'row', COLOR.dim));
