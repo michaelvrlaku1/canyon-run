@@ -214,6 +214,12 @@ export class Game extends Phaser.Scene {
     this.hullMax = sector.oneHullSunday ? 1 : HULL;
     this.trackBuilder = new TrackBuilder(this, sector);
     const builtTrack = this.trackBuilder.build();
+    this.add
+      .image(VIEW_W / 2, GAME.VIEWPORT.HEIGHT / 2, 'space-backdrop')
+      .setOrigin(0.5)
+      .setScale(1)
+      .setScrollFactor(0)
+      .setDepth(0);
     this.diamondForks = builtTrack.diamondForks;
     this.boostGates = builtTrack.boostGates;
     this.floatingElements = builtTrack.floatingElements;

@@ -2,6 +2,7 @@ import { Scene } from 'phaser';
 import { sessionAudio } from '../game/audioHooks';
 
 const SPRITE_URLS = {
+  'space-backdrop': new URL('../assets/sprites/space-backdrop.png', import.meta.url).href,
   ship: new URL('../assets/sprites/ship.png', import.meta.url).href,
   'thruster-flame': new URL('../assets/sprites/thruster-flame.png', import.meta.url).href,
   drone: new URL('../assets/sprites/drone.png', import.meta.url).href,
